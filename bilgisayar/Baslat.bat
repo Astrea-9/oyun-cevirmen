@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title Oyun Cevirmen
+title OGT
 cd /d "%~dp0"
 
 set "PY=python"

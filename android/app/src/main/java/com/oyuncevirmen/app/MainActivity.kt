@@ -100,7 +100,7 @@ class MainActivity : AppCompatActivity(), ServerLink.Listener {
             )
             ServerLink.State.DISCONNECTED -> Quad(
                 R.color.idle, "Bağlı değil",
-                message ?: "Bilgisayarda Oyun Çevirmen'i başlat, telefonu kabloyla bağla ve aşağıdaki düğmeye dokun.",
+                message ?: "Bilgisayarda OGT'yi başlat, telefonu kabloyla bağla ve aşağıdaki düğmeye dokun.",
                 "Bilgisayara bağlan"
             )
         }

@@ -1,15 +1,15 @@
-OYUN CEVIRMEN - Bilgisayar programi
-===================================
+OGT (Overlay Game Translator) - Bilgisayar programi
+===================================================
 
 1) adb'yi indir:
    https://developer.android.com/tools/releases/platform-tools
-   Zip'in icindeki "platform-tools" klasorunu bu klasore (OyunCevirmen.exe'nin yanina) koy.
+   Zip'in icindeki "platform-tools" klasorunu bu klasore (OGT.exe'nin yanina) koy.
 
-2) OyunCevirmen.exe'ye cift tikla.
+2) OGT.exe'ye cift tikla.
    Tarayicida kontrol paneli acilir. Siyah pencere acik kaldigi surece program calisir.
    Kapatmak icin siyah pencereyi kapat.
 
-3) Telefonda USB hata ayiklamayi ac, kabloyla bagla ve Oyun Cevirmen uygulamasini ac.
+3) Telefonda USB hata ayiklamayi ac, kabloyla bagla ve OGT uygulamasini ac.
 
 Windows "Bilgisayariniz korundu" uyarisi verirse:
 "Ek bilgi" -> "Yine de calistir". (Program imzasiz oldugu icin bu uyari cikar.)

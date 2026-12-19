@@ -25,7 +25,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="20dp"
-            android:text="Oyundaki yazıları yerinde Türkçeye çevirir."
+            android:text="Overlay Game Translator · Oyundaki yazıları yerinde Türkçeye çevirir."
             android:textAppearance="?attr/textAppearanceBodyMedium"
             android:textColor="?attr/colorOnSurfaceVariant" />
 

@@ -60,7 +60,7 @@ jobs:
       - name: exe oluştur
         run: >
           pyinstaller --noconfirm --onedir --console
-          --name OyunCevirmen
+          --name OGT
           --icon icon.ico
           --add-data "web;web"
           --collect-all rapidocr_onnxruntime
@@ -68,14 +68,14 @@ jobs:
           app.py
 
       - name: exe'yi dene (metin okuma çalışıyor mu?)
-        run: dist/OyunCevirmen/OyunCevirmen.exe --selftest
+        run: dist/OGT/OGT.exe --selftest
 
       - name: Zip'le
         shell: pwsh
         run: |
-          Copy-Item paketleme/BENI_OKU.txt dist/OyunCevirmen/
-          Remove-Item dist/OyunCevirmen/config.json, dist/OyunCevirmen/cache.json -ErrorAction SilentlyContinue
-          Compress-Archive -Path dist/OyunCevirmen -DestinationPath ../OGT-Windows.zip
+          Copy-Item paketleme/BENI_OKU.txt dist/OGT/
+          Remove-Item dist/OGT/config.json, dist/OGT/cache.json -ErrorAction SilentlyContinue
+          Compress-Archive -Path dist/OGT -DestinationPath ../OGT-Windows.zip
 
       - uses: actions/upload-artifact@v4
         with:

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Oyun Çevirmen - bilgisayar paneli
+OGT (Overlay Game Translator) - bilgisayar paneli
 
 Çalıştırınca:
   - Telefon uygulamasının bağlanacağı sunucuyu açar (ws://127.0.0.1:8765/ws)
@@ -274,7 +274,7 @@ def main():
     except AttributeError:
         pass
 
-    parser = argparse.ArgumentParser(description="Oyun Çevirmen paneli")
+    parser = argparse.ArgumentParser(description="OGT paneli")
     parser.add_argument("--no-browser", action="store_true", help="Tarayıcıyı otomatik açma")
     parser.add_argument("--fake-image", help="Test: telefon yerine bu resmi kullan")
     parser.add_argument("--selftest", action="store_true", help="Metin okumayı dene ve çık")
@@ -292,7 +292,7 @@ def main():
     port = cfg["port"]
     url = f"http://127.0.0.1:{port}"
     print("=" * 52)
-    print("  Oyun Çevirmen çalışıyor")
+    print("  OGT (Overlay Game Translator) çalışıyor")
     print(f"  Panel: {url}")
     print("  Kapatmak için bu pencereyi kapat ya da Ctrl+C")
     print("=" * 52)
