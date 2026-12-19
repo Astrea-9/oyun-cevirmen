@@ -9,18 +9,14 @@
 
 ## 1. Bilgisayar tarafı (Windows)
 
-1. **Python** kur: https://www.python.org/downloads/
-   Kurulumun ilk ekranında **"Add python.exe to PATH"** kutusunu işaretle.
-2. **adb** indir: https://developer.android.com/tools/releases/platform-tools
-   Zip'in içindeki **platform-tools** klasörünü `bilgisayar` klasörünün içine koy:
-   ```
-   bilgisayar/
-     Baslat.bat
-     app.py
-     platform-tools/   <- buraya
-   ```
-3. **Baslat.bat** dosyasına çift tıkla.
-   İlk açılışta gerekli paketleri kurar (birkaç dakika sürer). Sonra tarayıcıda kontrol paneli açılır.
+1. **Programı indir:** https://github.com/Astrea-9/oyun-cevirmen/releases/latest
+   adresinden **OyunCevirmen-Windows.zip**'i indir ve bir klasöre çıkar. Python kurmana gerek yok.
+2. **adb'yi indir:** https://developer.android.com/tools/releases/platform-tools
+   Zip'in içindeki **platform-tools** klasörünü `OyunCevirmen.exe`'nin yanına koy.
+3. **OyunCevirmen.exe**'ye çift tıkla. Tarayıcıda kontrol paneli açılır.
+   Windows "Bilgisayarınız korundu" derse **Ek bilgi → Yine de çalıştır**'a bas. Program imzasız olduğu için bu uyarı çıkıyor.
+
+> Kaynak koddan çalıştırmak istersen: Python kur, `bilgisayar/Baslat.bat`'a çift tıkla.
 
 Panelde her şeyin durumu görünür. Üstteki üç adım yeşile döndüğünde her şey hazırdır.
 

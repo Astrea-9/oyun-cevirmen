@@ -8,6 +8,7 @@ import io
 import json
 import re
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -16,7 +17,13 @@ import cv2
 import numpy as np
 import requests
 
-BASE_DIR = Path(__file__).resolve().parent
+if getattr(sys, "frozen", False):
+    # .exe olarak çalışıyor: ayarlar ve platform-tools exe'nin yanında,
+    # panel dosyaları paketin içinde
+    BASE_DIR = Path(sys.executable).resolve().parent
+    RES_DIR = Path(getattr(sys, "_MEIPASS", BASE_DIR))
+else:
+    BASE_DIR = RES_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = BASE_DIR / "config.json"
 CACHE_PATH = BASE_DIR / "cache.json"
 

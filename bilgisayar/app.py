@@ -10,7 +10,6 @@ Oyun Çevirmen - bilgisayar paneli
 
 import argparse
 import asyncio
-import base64
 import json
 import sys
 import time
@@ -21,7 +20,7 @@ from aiohttp import WSMsgType, web
 
 import core
 
-WEB_DIR = core.BASE_DIR / "web"
+WEB_DIR = core.RES_DIR / "web"
 
 
 class State:
@@ -278,7 +277,11 @@ def main():
     parser = argparse.ArgumentParser(description="Oyun Çevirmen paneli")
     parser.add_argument("--no-browser", action="store_true", help="Tarayıcıyı otomatik açma")
     parser.add_argument("--fake-image", help="Test: telefon yerine bu resmi kullan")
+    parser.add_argument("--selftest", action="store_true", help="Metin okumayı dene ve çık")
     args = parser.parse_args()
+
+    if args.selftest:
+        sys.exit(selftest())
 
     cfg = core.load_config()
     state = State(cfg)
@@ -297,7 +300,50 @@ def main():
     state.open_browser_url = None if args.no_browser else url
 
     # 0.0.0.0: telefon Wi-Fi üzerinden de bağlanabilsin
-    web.run_app(build_app(state), host="0.0.0.0", port=port, print=None)
+    try:
+        web.run_app(build_app(state), host="0.0.0.0", port=port, print=None)
+    except OSError:
+        print(f"\n[hata] {port} portu kullanımda. Program zaten açık olabilir; paneli tarayıcıda açıyorum.")
+        if not args.no_browser:
+            webbrowser.open(url)
+        pause_if_frozen()
+
+
+def pause_if_frozen():
+    """exe olarak çift tıklanınca hata mesajı okunmadan pencere kapanmasın."""
+    if getattr(sys, "frozen", False):
+        try:
+            input("\nKapatmak için Enter'a bas...")
+        except EOFError:
+            pass
+
+
+def selftest():
+    """Paketlenmiş programın metin okuyabildiğini doğrular (derleme sırasında kullanılır)."""
+    import cv2
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFont
+
+    img = Image.new("RGB", (900, 220), (30, 40, 60))
+    draw = ImageDraw.Draw(img)
+    font = None
+    for path in ("arial.ttf", "C:/Windows/Fonts/arial.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"):
+        try:
+            font = ImageFont.truetype(path, 56)
+            break
+        except OSError:
+            continue
+    draw.text((40, 70), "Options Menu", font=font or ImageFont.load_default(), fill=(255, 255, 255))
+    frame = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
+
+    cfg = json.loads(json.dumps(core.DEFAULT_CONFIG))
+    cfg["translator"] = "none"
+    result = core.process(cfg, core.Ocr(), core.Translator(cfg), frame)
+    for it in result["items"]:
+        print(f"bulundu: {it['source']!r} -> {it['text']!r}")
+    ok = any("Options" in it["source"] for it in result["items"])
+    print("SELFTEST", "BASARILI" if ok else "BASARISIZ")
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":
