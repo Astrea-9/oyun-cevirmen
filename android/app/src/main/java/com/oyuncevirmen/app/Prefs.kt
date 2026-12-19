@@ -22,6 +22,16 @@ class Prefs(context: Context) {
         get() = sp.getInt("auto_hide", 0)
         set(v) = sp.edit().putInt("auto_hide", v).apply()
 
+    /** true: canlı çeviri, false: dokununca çevir. */
+    var liveMode: Boolean
+        get() = sp.getBoolean("live_mode", false)
+        set(v) = sp.edit().putBoolean("live_mode", v).apply()
+
+    /** Canlı modda iki tarama arasındaki en kısa süre (saniye). */
+    var liveInterval: Float
+        get() = sp.getFloat("live_interval", 2.5f)
+        set(v) = sp.edit().putFloat("live_interval", v).apply()
+
     var bubbleX: Int
         get() = sp.getInt("bubble_x", -1)
         set(v) = sp.edit().putInt("bubble_x", v).apply()

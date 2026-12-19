@@ -19,7 +19,8 @@ data class ScanResult(
     val width: Int,
     val height: Int,
     val items: List<Item>,
-    val warning: String?
+    val warning: String?,
+    val live: Boolean
 ) {
     data class Item(
         val x: Int, val y: Int, val w: Int, val h: Int,
@@ -45,7 +46,7 @@ data class ScanResult(
                 }
             }
             val warning = if (json.has("warning")) json.optString("warning") else null
-            return ScanResult(json.optInt("width"), json.optInt("height"), items, warning)
+            return ScanResult(json.optInt("width"), json.optInt("height"), items, warning, json.optBoolean("live"))
         }
 
         private fun parseColor(s: String, fallback: Int): Int =
@@ -67,6 +68,10 @@ object ServerLink {
         fun onCaptured() {}
         fun onResult(result: ScanResult) {}
         fun onError(message: String) {}
+        /** Canlı mod: bilgisayar ekranı almadan önce çevirilerin bir an gizlenmesini istiyor. */
+        fun onHide() {}
+        /** Canlı modun bilgisayardaki durumu değişti. */
+        fun onLiveState(on: Boolean, message: String?) {}
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -118,6 +123,19 @@ object ServerLink {
         val s = socket ?: return false
         if (state != State.CONNECTED) return false
         return s.send("{\"cmd\":\"scan\"}")
+    }
+
+    fun setLive(on: Boolean, interval: Float): Boolean =
+        send(JSONObject().put("cmd", "live").put("on", on).put("interval", interval.toDouble()).toString())
+
+    fun sendHidden(): Boolean = send("{\"cmd\":\"hidden\"}")
+
+    fun sendDrawn(): Boolean = send("{\"cmd\":\"drawn\"}")
+
+    private fun send(text: String): Boolean {
+        val s = socket ?: return false
+        if (state != State.CONNECTED) return false
+        return s.send(text)
     }
 
     private fun open() {
@@ -192,6 +210,12 @@ object ServerLink {
                     return
                 }
                 listeners.toList().forEach { it.onResult(result) }
+            }
+            "hide" -> listeners.toList().forEach { it.onHide() }
+            "live_state" -> {
+                val on = json.optBoolean("on")
+                val msg = if (json.has("message")) json.optString("message") else null
+                listeners.toList().forEach { it.onLiveState(on, msg) }
             }
             "error" -> {
                 val msg = json.optString("message", "Bilinmeyen hata")

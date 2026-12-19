@@ -15,3 +15,7 @@ Windows "Bilgisayariniz korundu" uyarisi verirse:
 "Ek bilgi" -> "Yine de calistir". (Program imzasiz oldugu icin bu uyari cikar.)
 
 Ayrintili rehber: https://github.com/Astrea-9/oyun-cevirmen/blob/main/KURULUM.md
+
+Canli ceviri modu, telefon ekranini donanim video akisiyla almak icin
+scrcpy'nin sunucu bilesenini (scrcpy-server) kullanir.
+scrcpy: https://github.com/Genymobile/scrcpy - Apache 2.0 lisansi (scrcpy-LICENSE.txt)

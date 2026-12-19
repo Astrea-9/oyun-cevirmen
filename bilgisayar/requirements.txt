@@ -4,3 +4,4 @@ numpy
 requests
 aiohttp
 pillow
+av

@@ -12,3 +12,4 @@ android/local.properties
 android/build/
 android/app/build/
 *.iml
+bilgisayar/scrcpy-server

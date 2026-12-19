@@ -24,6 +24,11 @@ Android oyunlarındaki yazıları, ekrandaki yerlerinde Türkçeye çeviren bir 
     yerine, aynı renk tonunda çizer               bilgisiyle geri gönderir
 ```
 
+İki çeviri modu vardır:
+
+- **Dokununca:** Balona her dokunduğunda ekran bir kez çevrilir.
+- **Canlı:** Bilgisayar ekranı sürekli izler. Ekran değişince (yeni diyalog, açılan menü) yeni yazıları kendiliğinden çevirir, ekran değişmezse hiçbir şey yapmaz. Telefon ekranı **donanım video akışıyla** gönderir. Bu iş telefonun işlemcisini değil, video için ayrılmış çipini kullanır.
+
 Ağır işleri (metin okuma ve çeviri) bilgisayar yapar. Telefon sadece ekran görüntüsü verir ve sonucu çizer, böylece oyunun performansı etkilenmez.
 
 OGT oyunun dosyalarına ya da belleğine dokunmaz, sadece ekran görüntüsü kullanır. Bu yüzden online oyunlarda da kullanılabilir. Yine de her oyunun kullanım koşullarını kendin kontrol etmelisin.
@@ -32,9 +37,11 @@ OGT oyunun dosyalarına ya da belleğine dokunmaz, sadece ekran görüntüsü ku
 
 **Telefon uygulaması**
 - Sürüklenebilir yüzen balon. Kenara yapışır, konumu hatırlanır.
-- Dokun: ekran çevrilir. Tekrar dokun: çeviriler kaybolur. Basılı tut: balon kapanır.
+- **Dokununca modu:** Dokun, ekran çevrilir. Tekrar dokun, çeviriler kaybolur.
+- **Canlı mod:** Çeviriler ekran değiştikçe kendiliğinden güncellenir. Balona dokunmak duraklatır ya da devam ettirir. Kontrol sıklığı ayarlanabilir: Hızlı 1,5 sn, Normal 2,5 sn, Tasarruf 4 sn.
+- Basılı tut: balon kapanır.
 - Çeviriler orijinal yazının yerine, o bölgenin arka plan rengiyle çizilir.
-- Balonun rengi durumu gösterir: mor hazır, dönen halka çeviriyor, gri bağlı değil, kırmızı hata var.
+- Balonun rengi durumu gösterir: mor hazır, yeşil canlı çeviri açık, dönen halka çeviriyor, gri bağlı değil, kırmızı hata var.
 - Ayarlanabilir yazı boyutu ve otomatik gizleme (5/10/20 saniye).
 - Bağlantı kopunca kendiliğinden yeniden bağlanır.
 
@@ -80,7 +87,9 @@ Kurulumun tamamı için **[KURULUM.md](KURULUM.md)** dosyasına bak.
 - **Dil desteği:** Metin okuma modeli şimdilik İngilizce ve Çince yazılar için. Japonca ve Korece oyunlar henüz desteklenmiyor.
 - **Çeviri katmanının saydamlığı:** Android 12 ve üstünde, dokunmaların oyuna geçebilmesi için çeviri katmanı tam opak olamıyor. Çevirilerin altında orijinal yazı hafifçe seçilebilir.
 - **Hareketli yazılar:** Hareket eden yazılar (ör. karakterlerin üstündeki isimler) kamera dönünce kayar. En iyi sonuç menü, envanter ve diyalog gibi sabit ekranlarda alınır.
-- **Gecikme:** Bir tarama, bilgisayarın hızına göre birkaç saniye sürebilir.
+- **Gecikme:** Bir tarama, bilgisayarın hızına göre birkaç saniye sürebilir. Canlı mod da gerçek zamanlı değildir: yeni yazının çevirisi 1–3 saniye sonra gelir.
+- **Canlı modda kısa yanıp sönme:** Ekran her değiştiğinde çeviriler bir an (yaklaşık 0,1–0,2 sn) kaybolup geri gelir. Bilgisayarın kendi Türkçe yazımızı tekrar okumaması için bu gerekli.
+- **Canlı mod ve sürekli hareket eden sahneler:** Arka planı sürekli hareket eden 3D sahnelerde ekran hep "değişmiş" sayılır. Bu durumda canlı mod, seçilen sıklıkta sürekli tarama yapar. Böyle oyunlarda dokununca modu daha uygundur.
 - **Eski işlemciler:** AVX desteği olmayan çok eski işlemcilerde metin okuma kütüphanesi çalışmayabilir.
 - **API anahtarlarının saklanması:** Anahtarlar, programın yanındaki `config.json` dosyasında düz metin olarak saklanır. Kontrol paneli yalnızca o bilgisayardan açılabilir.
 
@@ -103,5 +112,7 @@ KURULUM.md    Adım adım kurulum rehberi
 - **Otomatik derleme:** `main` dalına yapılan her yüklemede GitHub Actions iki paketi de derler ve Releases sayfasındaki dosyaları günceller. Windows paketi, yayınlanmadan önce metin okumanın çalıştığını doğrulayan bir testten geçer.
 
 ## Teşekkür
+
+Canlı mod, telefon ekranını almak için [scrcpy](https://github.com/Genymobile/scrcpy)'nin sunucu bileşenini kullanır (Apache 2.0 lisansı, Windows paketinde `scrcpy-LICENSE.txt`). Telefona kalıcı bir şey kurulmaz.
 
 Fikir, PC'deki görsel roman çeviri aracı [LunaTranslator](https://github.com/HIllya51/LunaTranslator)'dan esinlendi. OGT, LunaTranslator'la bağlantılı değildir. LunaTranslator'ı yalnızca isteğe bağlı bir çeviri motoru olarak kullanabilir.

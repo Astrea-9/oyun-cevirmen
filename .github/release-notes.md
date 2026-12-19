@@ -4,6 +4,10 @@ Android oyunlarındaki yazıları, ekrandaki yerlerinde Türkçeye çevirir. Tel
 
 > **Erken deneme sürümü.** Bilgisayar programı Windows'ta test edildi. Android uygulaması henüz gerçek bir telefonda denenmedi.
 
+### Yenilikler
+
+- **Canlı çeviri modu:** Ekran değiştikçe çeviriler kendiliğinden güncellenir, ekran değişmezse hiçbir şey yapılmaz. Telefon, ekranı donanım video akışıyla gönderir, oyunu yavaşlatmaz.
+
 ### Dosyalar
 
 | Dosya | Ne için |
@@ -29,3 +33,4 @@ Ayrıntılı rehber ve sorun giderme: [KURULUM.md](https://github.com/Astrea-9/o
 - Ekran görüntüsünü engelleyen oyunlarda çalışmaz (görüntü siyah gelir).
 - Metin okuma şimdilik İngilizce ve Çince yazılar için.
 - Android 12 ve üstünde çevirilerin altında orijinal yazı hafifçe görünebilir.
+- Canlı mod gerçek zamanlı değildir. Çeviriler 1–3 saniye içinde gelir ve her güncellemede bir an yanıp söner.

@@ -45,6 +45,7 @@ class MainActivity : AppCompatActivity(), ServerLink.Listener {
         setupPermissions()
         setupStartButton()
         setupSettings()
+        setupMode()
     }
 
     override fun onStart() {
@@ -189,6 +190,12 @@ class MainActivity : AppCompatActivity(), ServerLink.Listener {
             prefs.textScale = p / 100f
             b.textScaleValue.text = "%$p"
         }
+        b.textScale.addOnSliderTouchListener(object : com.google.android.material.slider.Slider.OnSliderTouchListener {
+            override fun onStartTrackingTouch(slider: com.google.android.material.slider.Slider) {}
+            override fun onStopTrackingTouch(slider: com.google.android.material.slider.Slider) {
+                notifyServiceSettingsChanged()
+            }
+        })
 
         val ids = mapOf(0 to R.id.hideOff, 5 to R.id.hide5, 10 to R.id.hide10, 20 to R.id.hide20)
         b.autoHideGroup.check(ids[prefs.autoHideSec] ?: R.id.hideOff)
@@ -196,6 +203,49 @@ class MainActivity : AppCompatActivity(), ServerLink.Listener {
             if (!isChecked) return@addOnButtonCheckedListener
             prefs.autoHideSec = ids.entries.firstOrNull { it.value == checkedId }?.key ?: 0
         }
+    }
+
+    private fun setupMode() {
+        b.modeGroup.check(if (prefs.liveMode) R.id.modeLive else R.id.modeTap)
+        val intervals = mapOf(R.id.intervalFast to 1.5f, R.id.intervalNormal to 2.5f, R.id.intervalSaver to 4f)
+        val current = intervals.entries.minByOrNull { kotlin.math.abs(it.value - prefs.liveInterval) }?.key
+        b.intervalGroup.check(current ?: R.id.intervalNormal)
+        refreshModeTexts()
+
+        b.modeGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            prefs.liveMode = checkedId == R.id.modeLive
+            refreshModeTexts()
+            notifyServiceSettingsChanged()
+        }
+        b.intervalGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            prefs.liveInterval = intervals[checkedId] ?: 2.5f
+            refreshModeTexts()
+            notifyServiceSettingsChanged()
+        }
+    }
+
+    private fun refreshModeTexts() {
+        val live = prefs.liveMode
+        b.liveOptions.visibility = if (live) View.VISIBLE else View.GONE
+        b.modeHint.text = if (live) {
+            "Ekran değiştikçe çeviriler kendiliğinden güncellenir. Her güncellemede çeviriler bir an " +
+                "kaybolup geri gelir. Ekran değişmezse hiçbir şey yapılmaz."
+        } else {
+            "Balona dokunduğunda ekran bir kez çevrilir. Telefonu en az yoran mod."
+        }
+        val sec = prefs.liveInterval
+        b.intervalHint.text = when {
+            sec <= 1.5f -> "En fazla 1,5 saniyede bir. Bilgisayarı daha çok çalıştırır."
+            sec >= 4f -> "En fazla 4 saniyede bir. Çeviri servisinin kotasını daha az harcar."
+            else -> "En fazla 2,5 saniyede bir. Çoğu oyun için uygun."
+        }
+    }
+
+    /** Balon açıksa yeni ayarları hemen uygulasın. */
+    private fun notifyServiceSettingsChanged() {
+        if (OverlayService.running) OverlayService.start(this)
     }
 
     private fun hideKeyboard() {

@@ -54,6 +54,16 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller
 
+      - name: scrcpy sunucusunu indir (canlı mod için) ve doğrula
+        shell: pwsh
+        run: |
+          $ver = (Select-String -Path stream.py -Pattern 'SCRCPY_VERSION = "(.+)"').Matches[0].Groups[1].Value
+          $sha = (Select-String -Path stream.py -Pattern 'SCRCPY_SHA256 = "(.+)"').Matches[0].Groups[1].Value
+          Invoke-WebRequest "https://github.com/Genymobile/scrcpy/releases/download/v$ver/scrcpy-server-v$ver" -OutFile scrcpy-server
+          $got = (Get-FileHash scrcpy-server -Algorithm SHA256).Hash.ToLower()
+          if ($got -ne $sha) { throw "scrcpy-server SHA-256 uyuşmuyor: $got" }
+          Write-Host "scrcpy-server v$ver doğrulandı"
+
       - name: Simgeyi çiz
         run: python paketleme/ikon.py icon.ico
 
@@ -63,6 +73,8 @@ jobs:
           --name OGT
           --icon icon.ico
           --add-data "web;web"
+          --add-data "paketleme/test.h264;paketleme"
+          --collect-all av
           --collect-all rapidocr_onnxruntime
           --collect-all onnxruntime
           app.py
@@ -74,6 +86,8 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item paketleme/BENI_OKU.txt dist/OGT/
+          Copy-Item scrcpy-server dist/OGT/
+          Copy-Item paketleme/scrcpy-LICENSE.txt dist/OGT/
           Remove-Item dist/OGT/config.json, dist/OGT/cache.json -ErrorAction SilentlyContinue
           Compress-Archive -Path dist/OGT -DestinationPath ../OGT-Windows.zip
 

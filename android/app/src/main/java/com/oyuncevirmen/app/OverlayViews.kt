@@ -95,7 +95,7 @@ class TranslationLayerView(context: Context) : View(context) {
 @SuppressLint("ViewConstructor")
 class BubbleView(context: Context) : View(context) {
 
-    enum class Mode { IDLE, LOADING, SHOWING, ERROR, OFFLINE }
+    enum class Mode { IDLE, LOADING, SHOWING, ERROR, OFFLINE, LIVE, PAUSED }
 
     var mode = Mode.IDLE
         set(value) {
@@ -142,6 +142,7 @@ class BubbleView(context: Context) : View(context) {
             Mode.ERROR -> Color.parseColor("#D9363E")
             Mode.OFFLINE -> Color.parseColor("#8A8FA6")
             Mode.SHOWING -> Color.parseColor("#3F3FB0")
+            Mode.LIVE -> Color.parseColor("#18A058")
             else -> brand
         }
         canvas.drawCircle(cx, cy, r, circle)
@@ -158,6 +159,18 @@ class BubbleView(context: Context) : View(context) {
                 canvas.drawLine(cx + d, cy - d, cx - d, cy + d, stroke)
             }
             Mode.ERROR -> drawLabel(canvas, "!", cx, cy)
+            Mode.PAUSED -> {
+                // Duraklatıldı: iki dikey çizgi
+                val d = r * 0.18f
+                val hh = r * 0.32f
+                canvas.drawLine(cx - d, cy - hh, cx - d, cy + hh, stroke)
+                canvas.drawLine(cx + d, cy - hh, cx + d, cy + hh, stroke)
+            }
+            Mode.LIVE -> {
+                drawLabel(canvas, "TR", cx, cy)
+                // Canlı olduğunu gösteren küçük nokta
+                canvas.drawCircle(cx + r * 0.62f, cy - r * 0.62f, r * 0.16f, label)
+            }
             else -> drawLabel(canvas, "TR", cx, cy)
         }
     }

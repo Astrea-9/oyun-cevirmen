@@ -32,6 +32,10 @@ import kotlin.math.hypot
 /**
  * Oyunun üstünde duran yüzen düğmeyi ve çeviri katmanını yönetir.
  *
+ * Canlı mod: bilgisayar ekranı izler, değişiklik olunca "gizle" der; katman bir an
+ * gizlenir, bilgisayar temiz kareyi alır, yeni çeviriler kendiliğinden çizilir.
+ * Canlı modda balona dokunmak çeviriyi duraklatır / devam ettirir.
+ *
  * Dokunma akışı:
  *   1. Düğmeye dokunulur -> katman ve düğme gizlenir (ekran görüntüsüne girmesinler)
  *   2. Bilgisayardan tarama istenir
@@ -68,10 +72,17 @@ class OverlayService : Service(), ServerLink.Listener {
     private var waiting = false
     private var viewsAdded = false
 
+    // Canlı mod
+    private var liveMode = false       // ayarlarda canlı mod seçili mi
+    private var liveWanted = false     // kullanıcı canlı çeviriyi çalıştırmak istiyor mu (duraklatılmadıysa)
+    private var liveActive = false     // bilgisayar canlı modu onayladı mı
+    private var lastLiveToast = 0L
+
     private val showBubbleAgain = Runnable { bubble.visibility = View.VISIBLE }
     private val scanTimeout = Runnable { failed("Bilgisayardan cevap gelmedi.") }
     private val autoHide = Runnable { clearTranslations() }
     private val resetError = Runnable { if (bubble.mode == BubbleView.Mode.ERROR) refreshIdle() }
+    private val unhideSafety = Runnable { showOverlay() }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -93,6 +104,8 @@ class OverlayService : Service(), ServerLink.Listener {
         addBubble()
         viewsAdded = true
 
+        liveMode = prefs.liveMode
+        liveWanted = liveMode
         ServerLink.addListener(this)
         if (ServerLink.state == ServerLink.State.DISCONNECTED) {
             ServerLink.connect(prefs.serverUrl)
@@ -105,12 +118,13 @@ class OverlayService : Service(), ServerLink.Listener {
             return START_NOT_STICKY
         }
         // Ayarlar değişmiş olabilir
-        if (viewsAdded) layer.textScale = prefs.textScale
+        if (viewsAdded) applySettings()
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
         running = false
+        if (liveWanted) ServerLink.setLive(false, prefs.liveInterval)
         handler.removeCallbacksAndMessages(null)
         ServerLink.removeListener(this)
         if (viewsAdded) {
@@ -263,6 +277,10 @@ class OverlayService : Service(), ServerLink.Listener {
     // ------------------------------------------------------------ çeviri akışı
 
     private fun onBubbleTap() {
+        if (liveMode) {
+            toggleLive()
+            return
+        }
         if (waiting) return
         if (layer.hasItems) {
             clearTranslations()
@@ -296,7 +314,90 @@ class OverlayService : Service(), ServerLink.Listener {
     }
 
     private fun refreshIdle() {
-        bubble.mode = if (ServerLink.state == ServerLink.State.CONNECTED) BubbleView.Mode.IDLE else BubbleView.Mode.OFFLINE
+        bubble.mode = when {
+            ServerLink.state != ServerLink.State.CONNECTED -> BubbleView.Mode.OFFLINE
+            liveMode && liveActive -> BubbleView.Mode.LIVE
+            liveMode && liveWanted -> BubbleView.Mode.LOADING
+            liveMode -> BubbleView.Mode.PAUSED
+            else -> BubbleView.Mode.IDLE
+        }
+    }
+
+    // ------------------------------------------------------------ canlı mod
+
+    private fun applySettings() {
+        layer.textScale = prefs.textScale
+        layer.invalidate()
+        val newLive = prefs.liveMode
+        if (newLive != liveMode) {
+            liveMode = newLive
+            liveWanted = newLive
+            liveActive = false
+            clearTranslations()
+            ServerLink.setLive(newLive, prefs.liveInterval)
+        } else if (liveMode && liveWanted) {
+            // Tarama sıklığı değişmiş olabilir
+            ServerLink.setLive(true, prefs.liveInterval)
+        }
+        refreshIdle()
+    }
+
+    private fun toggleLive() {
+        if (ServerLink.state != ServerLink.State.CONNECTED) {
+            Toast.makeText(this, "Bilgisayara bağlı değil. Bağlanmaya çalışıyorum...", Toast.LENGTH_SHORT).show()
+            if (ServerLink.state == ServerLink.State.DISCONNECTED) ServerLink.connect(prefs.serverUrl)
+            return
+        }
+        liveWanted = !liveWanted
+        if (liveWanted) {
+            ServerLink.setLive(true, prefs.liveInterval)
+            Toast.makeText(this, "Canlı çeviri başlıyor", Toast.LENGTH_SHORT).show()
+        } else {
+            ServerLink.setLive(false, prefs.liveInterval)
+            liveActive = false
+            layer.clear()
+            Toast.makeText(this, "Canlı çeviri duraklatıldı", Toast.LENGTH_SHORT).show()
+        }
+        refreshIdle()
+    }
+
+    private fun hideOverlay() {
+        layer.visibility = View.INVISIBLE
+        bubble.visibility = View.INVISIBLE
+    }
+
+    private fun showOverlay() {
+        handler.removeCallbacks(unhideSafety)
+        layer.visibility = View.VISIBLE
+        bubble.visibility = View.VISIBLE
+    }
+
+    /** Aynı hata sürekli tekrar etmesin diye canlı moddaki uyarılar en fazla 30 saniyede bir. */
+    private fun liveToast(message: String) {
+        val now = System.currentTimeMillis()
+        if (now - lastLiveToast < 30_000) return
+        lastLiveToast = now
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    override fun onHide() {
+        if (!viewsAdded || !liveMode) return
+        hideOverlay()
+        // Bir kare çizilsin, sonra bilgisayara "gizlendi" de
+        handler.postDelayed({ ServerLink.sendHidden() }, 60)
+        handler.removeCallbacks(unhideSafety)
+        handler.postDelayed(unhideSafety, 2000)
+    }
+
+    override fun onLiveState(on: Boolean, message: String?) {
+        if (!viewsAdded) return
+        liveActive = on
+        if (!on && message != null) {
+            liveWanted = false
+            layer.clear()
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        }
+        refreshIdle()
     }
 
     private fun failed(message: String) {
@@ -312,6 +413,10 @@ class OverlayService : Service(), ServerLink.Listener {
 
     override fun onStateChanged(state: ServerLink.State, message: String?) {
         if (!viewsAdded) return
+        if (state == ServerLink.State.CONNECTED && liveMode && liveWanted && !liveActive) {
+            ServerLink.setLive(true, prefs.liveInterval)
+        }
+        if (state != ServerLink.State.CONNECTED) liveActive = false
         if (state != ServerLink.State.CONNECTED && waiting) {
             failed(message ?: "Bilgisayarla bağlantı koptu.")
         }
@@ -323,10 +428,22 @@ class OverlayService : Service(), ServerLink.Listener {
 
     override fun onCaptured() {
         handler.removeCallbacks(showBubbleAgain)
-        bubble.visibility = View.VISIBLE
+        showOverlay()
     }
 
     override fun onResult(result: ScanResult) {
+        if (result.live) {
+            if (!liveMode || !liveWanted) return
+            showOverlay()
+            if (result.items.isEmpty()) layer.clear() else {
+                layer.textScale = prefs.textScale
+                layer.show(result)
+            }
+            result.warning?.let { liveToast("Çeviri yapılamadı, orijinal yazılar gösteriliyor: $it") }
+            // Çizildikten sonra bilgisayara haber ver; bu kareyi karşılaştırma için kullanacak
+            layer.post { handler.postDelayed({ ServerLink.sendDrawn() }, 50) }
+            return
+        }
         if (!waiting) return
         waiting = false
         handler.removeCallbacks(scanTimeout)
@@ -350,6 +467,7 @@ class OverlayService : Service(), ServerLink.Listener {
 
     override fun onError(message: String) {
         if (waiting) failed(message)
+        else if (liveMode && liveWanted) liveToast(message)
     }
 
     // ------------------------------------------------------------ bildirim
@@ -380,7 +498,8 @@ class OverlayService : Service(), ServerLink.Listener {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val text = when (ServerLink.state) {
-            ServerLink.State.CONNECTED -> "Bilgisayara bağlı. Çevirmek için balona dokun."
+            ServerLink.State.CONNECTED -> if (prefs.liveMode) "Canlı çeviri modu. Duraklatmak için balona dokun."
+                else "Bilgisayara bağlı. Çevirmek için balona dokun."
             ServerLink.State.CONNECTING -> "Bilgisayara bağlanılıyor..."
             ServerLink.State.DISCONNECTED -> "Bilgisayara bağlı değil."
         }

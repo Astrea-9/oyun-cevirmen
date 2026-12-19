@@ -82,6 +82,14 @@ Android Studio, Gradle veya eklenti sürümünü güncellemeyi önerebilir. Kabu
    - **Sürükle:** balonu kenara taşı
    - **Basılı tut:** balonu kapat
 
+### Canlı çeviri
+
+Uygulamada **Çeviri modu → Canlı**'yı seç. Balon yeşil olur ve ekran değiştikçe çeviriler kendiliğinden güncellenir. Balona dokunmak canlı çeviriyi duraklatır ya da devam ettirir.
+
+- **Kontrol sıklığı:** Hızlı, Normal ya da Tasarruf. Tasarruf, çeviri servisinin kotasını daha az harcar.
+- **Kısa yanıp sönme:** Ekran her değiştiğinde çeviriler bir an kaybolup geri gelir. Bu normal.
+- **Telefonun yükü:** Canlı modda telefon, ekranı donanım video akışıyla gönderir, bu yüzden oyunu yavaşlatmaz.
+
 ---
 
 ## Sorun giderme
@@ -94,6 +102,7 @@ Android Studio, Gradle veya eklenti sürümünü güncellemeyi önerebilir. Kabu
 | "Ekran tamamen siyah geldi" | Bu oyun ekran görüntüsü alınmasını engelliyor, bu yöntem o oyunda çalışmaz |
 | Balon gri | Bilgisayara bağlı değil. Uygulamayı açıp bağlantıyı kontrol et |
 | Çevirilerin altında orijinal yazı hafif seçiliyor | Android 12 ve üstünde normal. Dokunmaların oyuna geçebilmesi için çeviri katmanı tam opak olamıyor |
+| "Canlı mod başlatılamadı" | Kablo takılı mı, panelde 1. adım yeşil mi? Ekranı korunan oyunlarda canlı mod da çalışmaz |
 | Metin okuma hatası | Çok eski işlemcilerde (AVX desteği olmayanlar) metin okuma kütüphanesi çalışmayabilir |
 
 ## Wi-Fi ile kullanma (kablosuz)

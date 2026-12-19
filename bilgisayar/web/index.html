@@ -431,7 +431,8 @@ function renderState(s) {
   else if (adb === "adb_missing") setPill("#pill-adb", "err", "adb bulunamadı");
   else setPill("#pill-adb", "", "Telefon bağlı değil");
 
-  setPill("#pill-app", appOk ? "ok" : "", appOk ? s.phones[0].device : "Uygulama bağlı değil");
+  const live = s.phones.some((p) => p.live);
+  setPill("#pill-app", appOk ? "ok" : "", appOk ? s.phones[0].device + (live ? " · Canlı çeviri" : "") : "Uygulama bağlı değil");
 
   if (s.ocr.ready) setPill("#pill-ocr", "ok", "Metin okuma hazır");
   else if (s.ocr.error) setPill("#pill-ocr", "err", "Metin okuma hatası");
@@ -443,7 +444,7 @@ function renderState(s) {
   else if (adb === "adb_missing") { setStep("#step1", "problem"); s1.textContent = "adb bulunamadı. İndirdiğin platform-tools klasörünü programın yanına koy, sonra bu sayfayı yenile."; }
   else { setStep("#step1", "active"); s1.textContent = "Telefonda USB hata ayıklama açık olmalı."; }
 
-  if (appOk) { setStep("#step2", "done"); $("#step2-text").textContent = "Bağlandı: " + s.phones[0].device; }
+  if (appOk) { setStep("#step2", "done"); $("#step2-text").textContent = "Bağlandı: " + s.phones[0].device + (live ? " (canlı çeviri açık)" : ""); }
   else { setStep("#step2", phoneOk ? "active" : ""); $("#step2-text").textContent = "“Bilgisayara bağlan” düğmesine dokun."; }
 
   const allOk = phoneOk && appOk && s.ocr.ready;
@@ -465,7 +466,7 @@ function renderHistory(h) {
   lastHistKey = key;
   const box = $("#hist");
   if (!h.length) { box.innerHTML = '<div class="empty">Henüz çeviri yapılmadı.</div>'; return; }
-  const origin = { telefon: "📱 Telefon", panel: "🖥️ Panel", resim: "🖼️ Resim" };
+  const origin = { telefon: "📱 Telefon", "canlı": "🔴 Canlı", panel: "🖥️ Panel", resim: "🖼️ Resim" };
   box.innerHTML = h.map((x) => `
     <details>
       <summary>
