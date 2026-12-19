@@ -1,0 +1,7 @@
+<resources>
+    <color name="brand">#5B5BD6</color>
+    <color name="ok">#18A058</color>
+    <color name="warn">#D48806</color>
+    <color name="idle">#9AA0B4</color>
+    <color name="ic_launcher_background">#5B5BD6</color>
+</resources>

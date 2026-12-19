@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.OyunCevirmen" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#5B5BD6</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#E4E3FC</item>
+        <item name="colorOnPrimaryContainer">#24247A</item>
+        <item name="colorSecondaryContainer">#E4E3FC</item>
+        <item name="colorOnSecondaryContainer">#24247A</item>
+    </style>
+</resources>

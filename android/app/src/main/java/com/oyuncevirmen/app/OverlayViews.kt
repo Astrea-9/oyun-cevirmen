@@ -1,0 +1,174 @@
+package com.oyuncevirmen.app
+
+import android.animation.ValueAnimator
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.text.TextPaint
+import android.view.View
+import android.view.animation.LinearInterpolator
+
+/**
+ * Tam ekran, dokunmaları geçiren katman.
+ * Her çeviriyi orijinal yazının yerine, o bölgenin arka plan rengiyle çizer.
+ */
+@SuppressLint("ViewConstructor")
+class TranslationLayerView(context: Context) : View(context) {
+
+    private var result: ScanResult? = null
+    var textScale = 1f
+
+    private val density = resources.displayMetrics.density
+    private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+    }
+    private val loc = IntArray(2)
+    private val rect = RectF()
+
+    val hasItems: Boolean get() = result?.items?.isNotEmpty() == true
+
+    fun show(r: ScanResult) {
+        result = r
+        invalidate()
+    }
+
+    fun clear() {
+        result = null
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val r = result ?: return
+        if (r.width <= 0 || r.height <= 0) return
+
+        // Ekran görüntüsü koordinatlarını bu pencerenin koordinatlarına çevir
+        val screen = realScreenSize(context)
+        getLocationOnScreen(loc)
+        val sx = screen.x.toFloat() / r.width
+        val sy = screen.y.toFloat() / r.height
+        val minSize = 8f * density
+        val pad = 3f * density
+        val radius = 4f * density
+
+        for (item in r.items) {
+            val left = item.x * sx - loc[0]
+            val top = item.y * sy - loc[1]
+            val w = item.w * sx
+            val h = item.h * sy
+
+            // Önce yazıyı kutuya sığacak boyuta getir, sonra kullanıcının çarpanını uygula
+            var size = h * 0.78f
+            textPaint.textSize = size
+            while (size > minSize && textPaint.measureText(item.text) > w) {
+                size *= 0.92f
+                textPaint.textSize = size
+            }
+            textPaint.textSize = (size * textScale).coerceAtLeast(minSize)
+
+            val tw = textPaint.measureText(item.text)
+            val cx = left + w / 2
+            val extraH = (textPaint.textSize - h * 0.78f).coerceAtLeast(0f) / 2
+            rect.set(
+                minOf(left, cx - tw / 2 - pad),
+                top - pad / 2 - extraH,
+                maxOf(left + w, cx + tw / 2 + pad),
+                top + h + pad / 2 + extraH
+            )
+            bgPaint.color = item.bg
+            canvas.drawRoundRect(rect, radius, radius, bgPaint)
+
+            textPaint.color = item.fg
+            val fm = textPaint.fontMetrics
+            val baseline = top + h / 2 - (fm.ascent + fm.descent) / 2
+            canvas.drawText(item.text, cx, baseline, textPaint)
+        }
+    }
+}
+
+/** Yüzen yuvarlak düğme. Durumuna göre rengi ve simgesi değişir. */
+@SuppressLint("ViewConstructor")
+class BubbleView(context: Context) : View(context) {
+
+    enum class Mode { IDLE, LOADING, SHOWING, ERROR, OFFLINE }
+
+    var mode = Mode.IDLE
+        set(value) {
+            field = value
+            if (value == Mode.LOADING) spinner.start() else spinner.cancel()
+            invalidate()
+        }
+
+    private val density = resources.displayMetrics.density
+    private val brand = Color.parseColor("#5B5BD6")
+    private val circle = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(60, 0, 0, 0) }
+    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeWidth = 3f * density
+    }
+    private val label = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textSize = 17f * density
+    }
+    private val arc = RectF()
+    private var angle = 0f
+    private val spinner = ValueAnimator.ofFloat(0f, 360f).apply {
+        duration = 900
+        repeatCount = ValueAnimator.INFINITE
+        interpolator = LinearInterpolator()
+        addUpdateListener {
+            angle = it.animatedValue as Float
+            invalidate()
+        }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val cx = width / 2f
+        val cy = height / 2f
+        val r = minOf(width, height) / 2f - 4f * density
+
+        canvas.drawCircle(cx, cy + 2f * density, r, shadow)
+        circle.color = when (mode) {
+            Mode.ERROR -> Color.parseColor("#D9363E")
+            Mode.OFFLINE -> Color.parseColor("#8A8FA6")
+            Mode.SHOWING -> Color.parseColor("#3F3FB0")
+            else -> brand
+        }
+        canvas.drawCircle(cx, cy, r, circle)
+
+        when (mode) {
+            Mode.LOADING -> {
+                val ar = r * 0.5f
+                arc.set(cx - ar, cy - ar, cx + ar, cy + ar)
+                canvas.drawArc(arc, angle, 270f, false, stroke)
+            }
+            Mode.SHOWING -> {
+                val d = r * 0.32f
+                canvas.drawLine(cx - d, cy - d, cx + d, cy + d, stroke)
+                canvas.drawLine(cx + d, cy - d, cx - d, cy + d, stroke)
+            }
+            Mode.ERROR -> drawLabel(canvas, "!", cx, cy)
+            else -> drawLabel(canvas, "TR", cx, cy)
+        }
+    }
+
+    private fun drawLabel(canvas: Canvas, text: String, cx: Float, cy: Float) {
+        val fm = label.fontMetrics
+        canvas.drawText(text, cx, cy - (fm.ascent + fm.descent) / 2, label)
+    }
+
+    override fun onDetachedFromWindow() {
+        spinner.cancel()
+        super.onDetachedFromWindow()
+    }
+}

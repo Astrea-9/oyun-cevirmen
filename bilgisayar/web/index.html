@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oyun Çevirmen</title>
+<style>
+  :root {
+    --bg: #f4f5fb;
+    --card: #ffffff;
+    --text: #1c1d2b;
+    --muted: #6b6e85;
+    --line: #e5e7f0;
+    --accent: #5b5bd6;
+    --accent-soft: #ecebfd;
+    --ok: #18a058;
+    --ok-soft: #e3f6ec;
+    --warn: #d48806;
+    --warn-soft: #fff4dc;
+    --err: #d9363e;
+    --err-soft: #fde8e9;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  button, input, select { font: inherit; color: inherit; }
+
+  /* ---------- üst bar ---------- */
+  header {
+    background: var(--card); border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .bar { max-width: 1240px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; gap: 16px; }
+  .logo {
+    width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center;
+    background: linear-gradient(135deg, #6d6df0, #4848c4); color: #fff; font-weight: 700; font-size: 20px;
+  }
+  .brand h1 { margin: 0; font-size: 18px; }
+  .brand p { margin: 0; color: var(--muted); font-size: 13px; }
+  .pills { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px;
+    background: var(--bg); border: 1px solid var(--line); font-size: 13px; color: var(--muted); white-space: nowrap;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #b8bacb; flex: none; }
+  .pill.ok { background: var(--ok-soft); border-color: transparent; color: #0f6e3c; }
+  .pill.ok .dot { background: var(--ok); }
+  .pill.warn { background: var(--warn-soft); border-color: transparent; color: #8a5a00; }
+  .pill.warn .dot { background: var(--warn); }
+  .pill.err { background: var(--err-soft); border-color: transparent; color: #a3222a; }
+  .pill.err .dot { background: var(--err); }
+
+  main { max-width: 1240px; margin: 0 auto; padding: 24px; }
+
+  /* ---------- kartlar ---------- */
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+  .card + .card { margin-top: 20px; }
+  .card h2 { margin: 0 0 4px; font-size: 16px; }
+  .card .sub { margin: 0 0 18px; color: var(--muted); font-size: 13.5px; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 20px; margin-top: 20px; align-items: start; }
+  @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } .pills { display: none; } }
+
+  /* ---------- başlarken adımları ---------- */
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  @media (max-width: 760px) { .steps { grid-template-columns: 1fr; } }
+  .step { border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; gap: 12px; }
+  .num {
+    width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center;
+    background: var(--bg); color: var(--muted); font-weight: 600; font-size: 14px;
+  }
+  .step.done { background: var(--ok-soft); border-color: transparent; }
+  .step.done .num { background: var(--ok); color: #fff; }
+  .step.active { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .step.active .num { background: var(--accent); color: #fff; }
+  .step.problem { background: var(--warn-soft); border-color: transparent; }
+  .step.problem .num { background: var(--warn); color: #fff; }
+  .step b { display: block; font-size: 14.5px; }
+  .step span { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .ready-banner {
+    display: none; margin-top: 14px; padding: 12px 16px; border-radius: 12px;
+    background: var(--ok-soft); color: #0f6e3c; font-weight: 600;
+  }
+
+  /* ---------- form ---------- */
+  .segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .seg {
+    border: 1.5px solid var(--line); background: var(--card); border-radius: 11px; padding: 11px 12px;
+    cursor: pointer; text-align: left; transition: .15s;
+  }
+  .seg b { display: block; font-size: 14px; }
+  .seg span { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.35; margin-top: 2px; }
+  .seg:hover { border-color: #c9c9f2; }
+  .seg.on { border-color: var(--accent); background: var(--accent-soft); }
+  .fields { margin-top: 16px; display: grid; gap: 12px; }
+  label.f { display: grid; gap: 5px; font-size: 13px; font-weight: 600; }
+  label.f small { font-weight: 400; color: var(--muted); }
+  input[type=text], input[type=password], input[type=number], select {
+    width: 100%; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; outline: none;
+  }
+  input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .with-btn { display: flex; gap: 8px; }
+  .with-btn input { flex: 1; }
+  .hint { padding: 11px 13px; border-radius: 10px; background: var(--bg); color: var(--muted); font-size: 13px; }
+
+  .btn {
+    border: none; border-radius: 10px; padding: 10px 16px; cursor: pointer; font-weight: 600; font-size: 14px;
+    display: inline-flex; align-items: center; gap: 8px; transition: .15s; white-space: nowrap;
+  }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.primary:hover { background: #4b4bc4; }
+  .btn.ghost { background: var(--bg); color: var(--text); border: 1px solid var(--line); }
+  .btn.ghost:hover { background: #ebecf5; }
+  .btn.danger { background: none; color: var(--err); padding: 8px 10px; }
+  .btn.danger:hover { background: var(--err-soft); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; align-items: center; }
+  .actions .note { color: var(--muted); font-size: 13px; }
+
+  /* ---------- sözlük ---------- */
+  .gloss { display: grid; gap: 8px; }
+  .gloss-row { display: grid; grid-template-columns: 1fr 20px 1fr 38px; gap: 8px; align-items: center; }
+  .gloss-row .arrow { color: var(--muted); text-align: center; }
+  .empty { color: var(--muted); font-size: 13.5px; padding: 6px 0; }
+
+  details.adv summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; justify-content: space-between; }
+  details.adv summary::-webkit-details-marker { display: none; }
+  details.adv summary::after { content: "▾"; color: var(--muted); }
+  details.adv[open] summary::after { content: "▴"; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .range-val { color: var(--accent); font-weight: 700; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+
+  /* ---------- deneme ---------- */
+  .try-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .big {
+    border: 1.5px dashed #c9c9f2; background: var(--accent-soft); border-radius: 12px; padding: 18px 14px;
+    cursor: pointer; text-align: center; font-weight: 600; color: #3a3aa8; transition: .15s;
+  }
+  .big:hover { background: #e2e1fc; }
+  .big small { display: block; font-weight: 400; color: var(--muted); margin-top: 3px; font-size: 12.5px; }
+  .big:disabled { opacity: .5; cursor: not-allowed; }
+  .preview-wrap { margin-top: 16px; display: none; }
+  .preview-wrap img { width: 100%; border-radius: 10px; border: 1px solid var(--line); display: block; cursor: zoom-in; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+  .chip { background: var(--bg); border-radius: 999px; padding: 4px 11px; font-size: 12.5px; color: var(--muted); }
+  .chip b { color: var(--text); }
+  .pairs { max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 8px 12px; font-size: 13.5px; border-top: 1px solid var(--line); }
+  .pair:first-child { border-top: none; }
+  .pair .src { color: var(--muted); }
+  .alert { margin-top: 12px; padding: 11px 13px; border-radius: 10px; font-size: 13.5px; display: none; }
+  .alert.err { background: var(--err-soft); color: #a3222a; display: block; }
+  .alert.warn { background: var(--warn-soft); color: #8a5a00; display: block; }
+  .alert.ok { background: var(--ok-soft); color: #0f6e3c; display: block; }
+
+  /* ---------- geçmiş / kayıt ---------- */
+  .hist { display: grid; gap: 8px; }
+  .hist details { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .hist summary { cursor: pointer; display: flex; gap: 10px; align-items: center; font-size: 13.5px; list-style: none; }
+  .hist summary::-webkit-details-marker { display: none; }
+  .hist .time { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .hist .tag { margin-left: auto; font-size: 12px; color: var(--muted); }
+  .hist .pairs { margin-top: 10px; }
+  .log { max-height: 220px; overflow: auto; font-size: 13px; }
+  .log div { padding: 5px 0; border-top: 1px solid var(--line); display: flex; gap: 10px; }
+  .log div:first-child { border-top: none; }
+  .log .time { color: var(--muted); flex: none; font-variant-numeric: tabular-nums; }
+  .log .error { color: var(--err); } .log .warn { color: var(--warn); } .log .ok { color: var(--ok); }
+
+  .spinner {
+    width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,.4);
+    border-top-color: #fff; animation: spin .8s linear infinite; display: inline-block;
+  }
+  .spinner.dark { border-color: #c9c9f2; border-top-color: var(--accent); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px);
+    background: #1c1d2b; color: #fff; padding: 11px 18px; border-radius: 11px; font-size: 14px;
+    opacity: 0; pointer-events: none; transition: .25s; max-width: 90vw;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%); }
+
+  #zoom { position: fixed; inset: 0; background: rgba(10,10,20,.85); display: none; place-items: center; z-index: 50; cursor: zoom-out; padding: 24px; }
+  #zoom img { max-width: 100%; max-height: 100%; border-radius: 8px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="bar">
+    <div class="logo">Ç</div>
+    <div class="brand">
+      <h1>Oyun Çevirmen</h1>
+      <p>Telefondaki oyunları Türkçe oyna</p>
+    </div>
+    <div class="pills">
+      <span class="pill" id="pill-adb"><span class="dot"></span><span>Telefon</span></span>
+      <span class="pill" id="pill-app"><span class="dot"></span><span>Uygulama</span></span>
+      <span class="pill" id="pill-ocr"><span class="dot"></span><span>Metin okuma</span></span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- ================= BAŞLARKEN ================= -->
+  <section class="card">
+    <h2>Başlarken</h2>
+    <p class="sub">Üç adımda hazır. Adımlar tamamlandıkça yeşile döner.</p>
+    <div class="steps">
+      <div class="step" id="step1">
+        <div class="num">1</div>
+        <div><b>Telefonu kabloyla bağla</b><span id="step1-text">Telefonda USB hata ayıklama açık olmalı.</span></div>
+      </div>
+      <div class="step" id="step2">
+        <div class="num">2</div>
+        <div><b>Telefonda uygulamayı aç</b><span id="step2-text">“Bilgisayara bağlan” düğmesine dokun.</span></div>
+      </div>
+      <div class="step" id="step3">
+        <div class="num">3</div>
+        <div><b>Oyunu aç ve dokun</b><span>Yüzen düğmeye dokununca ekrandaki yazılar çevrilir.</span></div>
+      </div>
+    </div>
+    <div class="ready-banner" id="ready">✓ Her şey hazır. Oyunu açıp yüzen düğmeye dokunabilirsin.</div>
+  </section>
+
+  <div class="grid">
+    <!-- ================= SOL SÜTUN ================= -->
+    <div>
+      <section class="card">
+        <h2>Çeviri motoru</h2>
+        <p class="sub">Ekrandaki yazıları neyin çevireceğini seç.</p>
+        <div class="segmented">
+          <button class="seg" data-tr="none"><b>Kapalı</b><span>Sadece sözlüğü kullanır. Deneme için.</span></button>
+          <button class="seg" data-tr="openai"><b>Yapay zekâ</b><span>En iyi kalite. API anahtarı gerekir.</span></button>
+          <button class="seg" data-tr="luna"><b>LunaTranslator</b><span>Bilgisayardaki Luna'yı kullanır.</span></button>
+        </div>
+
+        <div class="fields" id="f-none">
+          <div class="hint">Çeviri kapalıyken sadece aşağıdaki sözlükteki kelimeler değişir. Metin okumanın çalıştığını görmek için idealdir.</div>
+        </div>
+
+        <div class="fields" id="f-openai">
+          <label class="f">API adresi <small>OpenAI uyumlu her servis çalışır.</small>
+            <input type="text" id="oa-url" placeholder="https://api.openai.com/v1">
+          </label>
+          <label class="f">API anahtarı
+            <div class="with-btn">
+              <input type="password" id="oa-key" placeholder="sk-..." autocomplete="off">
+              <button class="btn ghost" id="oa-show" type="button">Göster</button>
+            </div>
+          </label>
+          <label class="f">Model adı <small>Servisinin model listesinden bir ad yaz.</small>
+            <input type="text" id="oa-model" placeholder="model adı">
+          </label>
+        </div>
+
+        <div class="fields" id="f-luna">
+          <div class="hint">LunaTranslator'da <b>Ayarlar → Ağ Hizmeti</b>'ni aç. Oradaki port numarasını aşağıdaki adrese yaz.</div>
+          <label class="f">Luna çeviri adresi
+            <input type="text" id="luna-url" placeholder="http://127.0.0.1:2333/api/translate">
+          </label>
+        </div>
+
+        <div class="fields">
+          <label class="f">Hedef dil
+            <input type="text" id="lang" placeholder="Türkçe">
+          </label>
+        </div>
+
+        <div class="actions">
+          <button class="btn primary" id="save-tr">Kaydet</button>
+          <button class="btn ghost" id="test-tr">Çeviriyi dene</button>
+        </div>
+        <div class="alert" id="tr-result"></div>
+      </section>
+
+      <section class="card">
+        <h2>Sözlük</h2>
+        <p class="sub">Bu yazılar her zaman senin belirlediğin şekilde çevrilir. Büyük-küçük harf önemlidir.</p>
+        <div class="gloss" id="gloss"></div>
+        <div class="actions">
+          <button class="btn ghost" id="gloss-add">+ Kelime ekle</button>
+          <button class="btn primary" id="gloss-save">Sözlüğü kaydet</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <details class="adv">
+          <summary>Gelişmiş ayarlar</summary>
+          <div class="fields" style="margin-top:18px">
+            <label class="f">Okuma hassasiyeti: <span class="range-val" id="score-val"></span>
+              <small>Yükseltirsen yanlış okunan yazılar azalır ama bazı yazılar atlanabilir.</small>
+              <input type="range" id="score" min="0.3" max="0.95" step="0.05">
+            </label>
+            <div class="two">
+              <label class="f">En az harf sayısı
+                <input type="number" id="minchars" min="1" max="10">
+              </label>
+              <label class="f">Port
+                <input type="number" id="port" min="1024" max="65535">
+              </label>
+            </div>
+            <label class="f">adb yolu <small>adb PATH'te değilse tam yolunu yaz (ör. C:\platform-tools\adb.exe).</small>
+              <input type="text" id="adb">
+            </label>
+            <label class="f">Önizleme yazı tipi
+              <input type="text" id="font">
+            </label>
+          </div>
+          <div class="actions">
+            <button class="btn primary" id="save-adv">Kaydet</button>
+            <button class="btn ghost" id="cache-clear">Önbelleği temizle</button>
+            <span class="note" id="cache-info"></span>
+          </div>
+        </details>
+      </section>
+    </div>
+
+    <!-- ================= SAĞ SÜTUN ================= -->
+    <div>
+      <section class="card">
+        <h2>Dene</h2>
+        <p class="sub">Telefonun o anki ekranını çevir ya da bir ekran görüntüsü yükle.</p>
+        <div class="try-buttons">
+          <button class="big" id="scan-phone">📱 Telefondan ekran al<small>Oyunu açık bırak</small></button>
+          <button class="big" id="scan-file">🖼️ Resim yükle<small>Telefon olmadan dene</small></button>
+        </div>
+        <input type="file" id="file" accept="image/*" hidden>
+        <div class="alert" id="scan-alert"></div>
+        <div class="preview-wrap" id="preview-wrap">
+          <img id="preview" alt="Çeviri önizlemesi">
+          <div class="chips" id="scan-chips"></div>
+          <div class="pairs" id="scan-pairs"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Son çeviriler</h2>
+        <p class="sub">Telefondan ve panelden yapılan son taramalar.</p>
+        <div class="hist" id="hist"><div class="empty">Henüz çeviri yapılmadı.</div></div>
+      </section>
+
+      <section class="card">
+        <h2>Olay kaydı</h2>
+        <div class="log" id="log"></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<div id="toast"></div>
+<div id="zoom"><img alt=""></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let cfg = null;
+let translator = "none";
+
+function toast(msg) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+function hhmm(t) {
+  return new Date(t * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+
+async function api(path, body) {
+  const opts = body === undefined ? {} : body instanceof FormData
+    ? { method: "POST", body }
+    : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const r = await fetch(path, opts);
+  return r.json();
+}
+
+function setAlert(el, kind, html) {
+  el.className = "alert " + kind;
+  el.innerHTML = html;
+}
+
+/* ---------------- durum ---------------- */
+
+function setPill(id, kind, text) {
+  const p = $(id);
+  p.className = "pill " + kind;
+  p.lastElementChild.textContent = text;
+}
+
+function setStep(id, kind) {
+  $(id).className = "step " + kind;
+}
+
+function renderState(s) {
+  const adb = s.adb.state;
+  const phoneOk = adb === "ready";
+  const appOk = s.phones.length > 0;
+
+  if (phoneOk) setPill("#pill-adb", "ok", s.fake ? "Test resmi" : s.adb.model);
+  else if (adb === "unauthorized") setPill("#pill-adb", "warn", "İzin bekleniyor");
+  else if (adb === "adb_missing") setPill("#pill-adb", "err", "adb bulunamadı");
+  else setPill("#pill-adb", "", "Telefon bağlı değil");
+
+  setPill("#pill-app", appOk ? "ok" : "", appOk ? s.phones[0].device : "Uygulama bağlı değil");
+
+  if (s.ocr.ready) setPill("#pill-ocr", "ok", "Metin okuma hazır");
+  else if (s.ocr.error) setPill("#pill-ocr", "err", "Metin okuma hatası");
+  else setPill("#pill-ocr", "warn", "Metin okuma hazırlanıyor");
+
+  const s1 = $("#step1-text");
+  if (phoneOk) { setStep("#step1", "done"); s1.textContent = "Bağlandı: " + (s.fake ? "Test resmi" : s.adb.model); }
+  else if (adb === "unauthorized") { setStep("#step1", "problem"); s1.textContent = "Telefonda çıkan “USB hata ayıklamaya izin ver” penceresini onayla."; }
+  else if (adb === "adb_missing") { setStep("#step1", "problem"); s1.textContent = "adb bulunamadı. İndirdiğin platform-tools klasörünü programın yanına koy, sonra bu sayfayı yenile."; }
+  else { setStep("#step1", "active"); s1.textContent = "Telefonda USB hata ayıklama açık olmalı."; }
+
+  if (appOk) { setStep("#step2", "done"); $("#step2-text").textContent = "Bağlandı: " + s.phones[0].device; }
+  else { setStep("#step2", phoneOk ? "active" : ""); $("#step2-text").textContent = "“Bilgisayara bağlan” düğmesine dokun."; }
+
+  const allOk = phoneOk && appOk && s.ocr.ready;
+  setStep("#step3", allOk ? "done" : (phoneOk && appOk ? "active" : ""));
+  $("#ready").style.display = allOk ? "block" : "none";
+
+  $("#scan-phone").disabled = !phoneOk || !s.ocr.ready;
+  $("#scan-file").disabled = !s.ocr.ready;
+  $("#cache-info").textContent = s.cache_count + " çeviri kayıtlı";
+
+  renderHistory(s.history);
+  renderLog(s.log);
+}
+
+let lastHistKey = "";
+function renderHistory(h) {
+  const key = h.map((x) => x.t).join(",");
+  if (key === lastHistKey) return;
+  lastHistKey = key;
+  const box = $("#hist");
+  if (!h.length) { box.innerHTML = '<div class="empty">Henüz çeviri yapılmadı.</div>'; return; }
+  const origin = { telefon: "📱 Telefon", panel: "🖥️ Panel", resim: "🖼️ Resim" };
+  box.innerHTML = h.map((x) => `
+    <details>
+      <summary>
+        <span class="time">${hhmm(x.t)}</span>
+        <span><b>${x.count}</b> yazı${x.warning ? " · ⚠️ çeviri hatası" : ""}</span>
+        <span class="tag">${origin[x.origin] || x.origin} · ${x.timing_ms.ocr + x.timing_ms.translate} ms</span>
+      </summary>
+      <div class="pairs">${pairsHtml(x.items.map((i) => [i.source, i.text]))}</div>
+    </details>`).join("");
+}
+
+function pairsHtml(pairs) {
+  if (!pairs.length) return '<div class="pair"><span class="src">Yazı bulunamadı</span></div>';
+  return pairs.map(([a, b]) => `<div class="pair"><span class="src">${esc(a)}</span><span>${esc(b)}</span></div>`).join("");
+}
+
+function renderLog(log) {
+  $("#log").innerHTML = log.length
+    ? log.map((l) => `<div><span class="time">${hhmm(l.t)}</span><span class="${l.level}">${esc(l.message)}</span></div>`).join("")
+    : '<div class="empty">Kayıt yok.</div>';
+}
+
+async function poll() {
+  try {
+    renderState(await api("/api/state"));
+  } catch (e) {
+    setPill("#pill-adb", "err", "Program kapalı");
+  }
+  setTimeout(poll, 1500);
+}
+
+/* ---------------- ayarlar ---------------- */
+
+function selectTranslator(kind) {
+  translator = kind;
+  document.querySelectorAll(".seg").forEach((b) => b.classList.toggle("on", b.dataset.tr === kind));
+  ["none", "openai", "luna"].forEach((k) => ($("#f-" + k).style.display = k === kind ? "grid" : "none"));
+}
+
+function fillForm() {
+  selectTranslator(cfg.translator);
+  $("#oa-url").value = cfg.openai.base_url;
+  $("#oa-key").value = cfg.openai.api_key;
+  $("#oa-model").value = cfg.openai.model;
+  $("#luna-url").value = cfg.luna.url;
+  $("#lang").value = cfg.target_language;
+  $("#score").value = cfg.min_score;
+  $("#score-val").textContent = Number(cfg.min_score).toFixed(2);
+  $("#minchars").value = cfg.min_chars;
+  $("#port").value = cfg.port;
+  $("#adb").value = cfg.adb_path;
+  $("#font").value = cfg.font_path;
+  renderGlossary(Object.entries(cfg.glossary));
+}
+
+async function saveConfig(update, okMsg) {
+  const r = await api("/api/config", update);
+  cfg = await api("/api/config");
+  toast(r.note || okMsg);
+}
+
+document.querySelectorAll(".seg").forEach((b) => b.addEventListener("click", () => selectTranslator(b.dataset.tr)));
+
+$("#oa-show").addEventListener("click", () => {
+  const k = $("#oa-key");
+  k.type = k.type === "password" ? "text" : "password";
+  $("#oa-show").textContent = k.type === "password" ? "Göster" : "Gizle";
+});
+
+function translatorUpdate() {
+  return {
+    translator,
+    target_language: $("#lang").value.trim() || "Türkçe",
+    openai: { base_url: $("#oa-url").value.trim(), api_key: $("#oa-key").value.trim(), model: $("#oa-model").value.trim() },
+    luna: { url: $("#luna-url").value.trim() },
+  };
+}
+
+$("#save-tr").addEventListener("click", () => saveConfig(translatorUpdate(), "Çeviri ayarları kaydedildi"));
+
+$("#test-tr").addEventListener("click", async () => {
+  const btn = $("#test-tr");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner dark"></span> Deneniyor';
+  await api("/api/config", translatorUpdate());
+  const r = await api("/api/translate-test", {});
+  btn.disabled = false;
+  btn.textContent = "Çeviriyi dene";
+  const el = $("#tr-result");
+  if (r.ok) setAlert(el, "ok", "<b>Çalışıyor ✓</b><br>" + r.pairs.map(([a, b]) => `${esc(a)} → <b>${esc(b)}</b>`).join("<br>"));
+  else setAlert(el, "err", "<b>Olmadı:</b> " + esc(r.message));
+});
+
+/* sözlük */
+function renderGlossary(entries) {
+  const box = $("#gloss");
+  if (!entries.length) { box.innerHTML = '<div class="empty">Sözlük boş. “Kelime ekle” ile başlayabilirsin.</div>'; return; }
+  box.innerHTML = entries.map(([a, b]) => `
+    <div class="gloss-row">
+      <input type="text" class="g-src" value="${esc(a)}" placeholder="Oyundaki yazı">
+      <span class="arrow">→</span>
+      <input type="text" class="g-dst" value="${esc(b)}" placeholder="Çevirisi">
+      <button class="btn danger g-del" title="Sil">✕</button>
+    </div>`).join("");
+  box.querySelectorAll(".g-del").forEach((b) => b.addEventListener("click", () => {
+    const rows = readGlossaryRows().filter((_, i) => i !== [...box.querySelectorAll(".g-del")].indexOf(b));
+    renderGlossary(rows);
+  }));
+}
+
+function readGlossaryRows() {
+  return [...document.querySelectorAll(".gloss-row")].map((r) => [r.querySelector(".g-src").value, r.querySelector(".g-dst").value]);
+}
+
+$("#gloss-add").addEventListener("click", () => {
+  renderGlossary([...readGlossaryRows(), ["", ""]]);
+  const inputs = document.querySelectorAll(".g-src");
+  inputs[inputs.length - 1].focus();
+});
+
+$("#gloss-save").addEventListener("click", () => {
+  const glossary = {};
+  readGlossaryRows().forEach(([a, b]) => { if (a.trim() && b.trim()) glossary[a.trim()] = b.trim(); });
+  saveConfig({ glossary }, "Sözlük kaydedildi").then(() => renderGlossary(Object.entries(cfg.glossary)));
+});
+
+/* gelişmiş */
+$("#score").addEventListener("input", () => ($("#score-val").textContent = Number($("#score").value).toFixed(2)));
+$("#save-adv").addEventListener("click", () => saveConfig({
+  min_score: Number($("#score").value),
+  min_chars: Number($("#minchars").value) || 2,
+  port: Number($("#port").value) || 8765,
+  adb_path: $("#adb").value.trim() || "adb",
+  font_path: $("#font").value.trim(),
+}, "Gelişmiş ayarlar kaydedildi"));
+
+$("#cache-clear").addEventListener("click", async () => {
+  if (!confirm("Kayıtlı tüm çeviriler silinsin mi? Sözlük silinmez.")) return;
+  await api("/api/cache/clear", {});
+  toast("Önbellek temizlendi");
+});
+
+/* ---------------- deneme ---------------- */
+
+async function doScan(formData) {
+  const btn = formData ? $("#scan-file") : $("#scan-phone");
+  const old = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner dark"></span> Okunuyor ve çevriliyor...';
+  const alertEl = $("#scan-alert");
+  alertEl.className = "alert";
+  try {
+    const r = await api("/api/scan", formData || {});
+    if (!r.ok) { setAlert(alertEl, "err", esc(r.message)); return; }
+    const res = r.result;
+    if (res.warning) setAlert(alertEl, "warn", "Çeviri yapılamadı, orijinal yazılar gösteriliyor: " + esc(res.warning));
+    $("#preview").src = "data:image/png;base64," + r.preview;
+    $("#scan-chips").innerHTML = `
+      <span class="chip"><b>${res.items.length}</b> yazı</span>
+      <span class="chip">Okuma <b>${res.timing_ms.ocr} ms</b></span>
+      <span class="chip">Çeviri <b>${res.timing_ms.translate} ms</b></span>
+      <span class="chip">${res.width}×${res.height}</span>`;
+    $("#scan-pairs").innerHTML = pairsHtml(res.items.map((i) => [i.source, i.text]));
+    $("#preview-wrap").style.display = "block";
+  } catch (e) {
+    setAlert(alertEl, "err", "Bağlantı hatası: " + esc(e));
+  } finally {
+    btn.innerHTML = old;
+    btn.disabled = false;
+  }
+}
+
+$("#scan-phone").addEventListener("click", () => doScan(null));
+$("#scan-file").addEventListener("click", () => $("#file").click());
+$("#file").addEventListener("change", () => {
+  const f = $("#file").files[0];
+  if (!f) return;
+  const fd = new FormData();
+  fd.append("image", f);
+  doScan(fd);
+  $("#file").value = "";
+});
+
+$("#preview").addEventListener("click", () => {
+  $("#zoom img").src = $("#preview").src;
+  $("#zoom").style.display = "grid";
+});
+$("#zoom").addEventListener("click", () => ($("#zoom").style.display = "none"));
+
+/* ---------------- başlat ---------------- */
+(async () => {
+  cfg = await api("/api/config");
+  fillForm();
+  poll();
+})();
+</script>
+</body>
+</html>

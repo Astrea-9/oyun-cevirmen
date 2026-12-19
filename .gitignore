@@ -1,0 +1,14 @@
+# Bilgisayar tarafı
+bilgisayar/.venv/
+bilgisayar/config.json
+bilgisayar/cache.json
+bilgisayar/platform-tools/
+__pycache__/
+
+# Android
+android/.gradle/
+android/.idea/
+android/local.properties
+android/build/
+android/app/build/
+*.iml
