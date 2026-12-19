@@ -40,14 +40,14 @@ Gerçek çeviri için panelde **Yapay zekâ**'yı seç. API adresini, anahtarın
 
 Hazır APK yok. Kaynak koddan derlemen gerekiyor. İki yol var:
 
-### Yol A: GitHub ile (bilgisayara hiçbir şey kurmadan)
+### Yol A: GitHub ile (hazır)
 
-1. github.com'da ücretsiz bir hesap aç ve yeni bir **repository** oluştur (Private seçebilirsin).
-2. "uploading an existing file" bağlantısına tıkla. Bu klasörün **içindeki her şeyi** sürükleyip bırak: `android`, `bilgisayar`, `.github` ve bu dosya.
-   (`.github` klasörü gizli görünebilir. Windows'ta Görünüm → Gizli öğeler'i aç.)
-3. **Commit changes**'e bas.
-4. Üstteki **Actions** sekmesine geç. "APK derle" birkaç dakika içinde biter (yeşil tik).
-5. Çalışmaya tıkla, en alttaki **Artifacts** bölümünden **OyunCevirmen-apk**'yı indir. İçinden APK çıkar.
+Proje zaten GitHub'da: https://github.com/Astrea-9/oyun-cevirmen
+Her yüklemede APK otomatik derlenir ve **Releases** sayfasına konur:
+
+https://github.com/Astrea-9/oyun-cevirmen/releases/latest
+
+Telefonunun tarayıcısında bu adresi aç (repo gizliyse önce GitHub'a giriş yap) ve **OyunCevirmen.apk**'ya dokunarak indir.
 
 ### Yol B: Android Studio ile
 
