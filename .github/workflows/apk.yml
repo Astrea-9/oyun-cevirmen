@@ -1,6 +1,7 @@
 # GitHub'a her yüklemede iki programı da derler ve repodaki "Releases" sayfasına koyar:
-#   - OyunCevirmen.apk          (telefon uygulaması)
-#   - OyunCevirmen-Windows.zip  (bilgisayar programı, Python gerektirmez)
+#   - OGT.apk          (telefon uygulaması)
+#   - OGT-Windows.zip  (bilgisayar programı, Python gerektirmez)
+# Sayfadaki açıklama metni: .github/release-notes.md
 name: Derle ve yayınla
 
 on:
@@ -29,12 +30,12 @@ jobs:
         working-directory: android
         run: gradle assembleDebug --no-daemon
 
-      - run: cp android/app/build/outputs/apk/debug/app-debug.apk OyunCevirmen.apk
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk OGT.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: apk
-          path: OyunCevirmen.apk
+          path: OGT.apk
 
   windows:
     runs-on: windows-latest
@@ -74,18 +75,20 @@ jobs:
         run: |
           Copy-Item paketleme/BENI_OKU.txt dist/OyunCevirmen/
           Remove-Item dist/OyunCevirmen/config.json, dist/OyunCevirmen/cache.json -ErrorAction SilentlyContinue
-          Compress-Archive -Path dist/OyunCevirmen -DestinationPath ../OyunCevirmen-Windows.zip
+          Compress-Archive -Path dist/OyunCevirmen -DestinationPath ../OGT-Windows.zip
 
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: OyunCevirmen-Windows.zip
+          path: OGT-Windows.zip
 
   yayinla:
     needs: [android, windows]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v5
+
       - uses: actions/download-artifact@v4
         with:
           path: out
@@ -95,12 +98,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete apk -R "${{ github.repository }}" --yes --cleanup-tag || true
-          gh release create apk out/OyunCevirmen.apk out/OyunCevirmen-Windows.zip \
-            -R "${{ github.repository }}" \
-            --title "Oyun Çevirmen - son sürüm" \
-            --notes "Telefon: OyunCevirmen.apk dosyasını telefona indirip kur.
-          Bilgisayar: OyunCevirmen-Windows.zip dosyasını indir, klasöre çıkar, içindeki BENI_OKU.txt'deki adımları izle.
-          Ayrıntılı rehber: KURULUM.md" \
+          cp .github/release-notes.md notes.md
+          printf '\n---\nDerleme: `%s` · %s\n' "${GITHUB_SHA::7}" "$(date -u '+%Y-%m-%d %H:%M UTC')" >> notes.md
+          for tag in apk latest; do
+            gh release delete "$tag" --yes --cleanup-tag || true
+          done
+          gh release create latest out/OGT.apk out/OGT-Windows.zip \
+            --title "OGT (Overlay Game Translator) - son sürüm" \
+            --notes-file notes.md \
             --target "${{ github.sha }}" \
             --latest

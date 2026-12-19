@@ -1,8 +1,10 @@
-# Oyun Çevirmen – Kurulum Rehberi
+# OGT (Overlay Game Translator) – Kurulum Rehberi
 
 İki parçadan oluşur:
 
 - **bilgisayar/**: Ekranı okuyup çeviren program. Tarayıcıda bir kontrol paneli açar.
+> Uygulamaların içinde ve exe dosyasının adında şimdilik eski **"Oyun Çevirmen"** adı geçiyor.
+
 - **android/**: Telefondaki uygulama. Oyunun üstünde yüzen bir balon gösterir. Balona dokununca yazılar yerinde Türkçeye çevrilir.
 
 ---
@@ -10,7 +12,7 @@
 ## 1. Bilgisayar tarafı (Windows)
 
 1. **Programı indir:** https://github.com/Astrea-9/oyun-cevirmen/releases/latest
-   adresinden **OyunCevirmen-Windows.zip**'i indir ve bir klasöre çıkar. Python kurmana gerek yok.
+   adresinden **OGT-Windows.zip**'i indir ve bir klasöre çıkar. Python kurmana gerek yok.
 2. **adb'yi indir:** https://developer.android.com/tools/releases/platform-tools
    Zip'in içindeki **platform-tools** klasörünü `OyunCevirmen.exe`'nin yanına koy.
 3. **OyunCevirmen.exe**'ye çift tıkla. Tarayıcıda kontrol paneli açılır.
@@ -47,7 +49,7 @@ Her yüklemede APK otomatik derlenir ve **Releases** sayfasına konur:
 
 https://github.com/Astrea-9/oyun-cevirmen/releases/latest
 
-Telefonunun tarayıcısında bu adresi aç (repo gizliyse önce GitHub'a giriş yap) ve **OyunCevirmen.apk**'ya dokunarak indir.
+Telefonunun tarayıcısında bu adresi aç (repo gizliyse önce GitHub'a giriş yap) ve **OGT.apk**'ya dokunarak indir.
 
 ### Yol B: Android Studio ile
 
