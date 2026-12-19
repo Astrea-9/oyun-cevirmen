@@ -39,6 +39,11 @@ DEFAULT_CONFIG = {
         "api_key": "",
         "model": ""
     },
+    "deepl": {
+        "api_key": "",
+        "target_lang": "TR",
+        "base_url": ""
+    },
     "luna": {
         "url": "http://127.0.0.1:2333/api/translate"
     },
@@ -250,6 +255,8 @@ class Translator:
         kind = self.cfg["translator"]
         if kind == "openai":
             return self._openai(texts)
+        if kind == "deepl":
+            return self._deepl(texts)
         if kind == "luna":
             return self._luna(texts)
         return {t: t for t in texts}
@@ -287,6 +294,44 @@ class Translator:
         if len(translated) != len(texts):
             raise RuntimeError(f"Model {len(texts)} yerine {len(translated)} çeviri döndürdü.")
         return dict(zip(texts, translated))
+
+    def _deepl(self, texts):
+        c = self.cfg["deepl"]
+        key = c["api_key"].strip()
+        if not key:
+            raise RuntimeError("DeepL için API anahtarı girilmeli.")
+        # Ücretsiz plan anahtarları ":fx" ile biter ve ayrı bir adres kullanır
+        base = c.get("base_url") or ("https://api-free.deepl.com" if key.endswith(":fx") else "https://api.deepl.com")
+        target = (c.get("target_lang") or "TR").upper()
+        # Ekrandaki tüm yazılar bağlam olarak gider: "Options" gibi kısa yazılar menü anlamıyla çevrilir.
+        # DeepL bağlam metnini çevirmez ve ücretlendirmez.
+        context = "Video game screen. Texts on screen: " + " | ".join(texts)
+        out = {}
+        for i in range(0, len(texts), 50):
+            chunk = texts[i:i + 50]
+            body = {"text": chunk, "target_lang": target, "context": context[:2000]}
+            for attempt in range(2):
+                try:
+                    resp = requests.post(base.rstrip("/") + "/v2/translate",
+                                         headers={"Authorization": f"DeepL-Auth-Key {key}"},
+                                         json=body, timeout=30)
+                except requests.RequestException as e:
+                    raise RuntimeError(f"DeepL'e ulaşılamadı: {e}")
+                if resp.status_code in (429, 500, 502, 503, 504) and attempt == 0:
+                    time.sleep(1.5)
+                    continue
+                break
+            if resp.status_code == 403:
+                raise RuntimeError("DeepL API anahtarı geçersiz (403).")
+            if resp.status_code == 456:
+                raise RuntimeError("DeepL karakter kotan dolmuş (456).")
+            if resp.status_code >= 400:
+                raise RuntimeError(f"DeepL hata verdi ({resp.status_code}): {resp.text[:200]}")
+            translations = resp.json().get("translations", [])
+            if len(translations) != len(chunk):
+                raise RuntimeError("DeepL beklenen sayıda çeviri döndürmedi.")
+            out.update({src: t.get("text", src) for src, t in zip(chunk, translations)})
+        return out
 
     def _luna(self, texts):
         url = self.cfg["luna"]["url"]

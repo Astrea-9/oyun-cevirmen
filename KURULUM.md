@@ -28,7 +28,11 @@ Panelde **"Resim yükle"** ile oyundan aldığın bir ekran görüntüsünü yü
 
 Başta çeviri **kapalıdır**. Sadece sözlükteki kelimeler değişir, metin okumanın çalıştığını görmek için idealdir.
 
-Gerçek çeviri için panelde **Yapay zekâ**'yı seç. API adresini, anahtarını ve model adını gir, sonra **"Çeviriyi dene"**ye bas. OpenAI uyumlu herhangi bir servis çalışır.
+Gerçek çeviri için panelde bir motor seç ve **"Çeviriyi dene"**ye bas:
+
+- **DeepL:** deepl.com → Hesap → API Anahtarları'ndan anahtarını yapıştır. Ücretsiz (":fx" ile biten) ve ücretli anahtarların ikisi de çalışır. Ekrandaki diğer yazılar DeepL'e bağlam olarak gönderilir, böylece "Options" gibi kısa yazılar menü anlamıyla çevrilir.
+- **Yapay zekâ:** OpenAI uyumlu herhangi bir servis. API adresi, anahtar ve model adı gerekir.
+- **LunaTranslator:** Bilgisayardaki Luna'nın Ağ Hizmeti'ni kullanır.
 
 ---
 

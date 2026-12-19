@@ -85,7 +85,7 @@
   }
 
   /* ---------- form ---------- */
-  .segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .segmented { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
   .seg {
     border: 1.5px solid var(--line); background: var(--card); border-radius: 11px; padding: 11px 12px;
     cursor: pointer; text-align: left; transition: .15s;
@@ -235,12 +235,32 @@
         <p class="sub">Ekrandaki yazıları neyin çevireceğini seç.</p>
         <div class="segmented">
           <button class="seg" data-tr="none"><b>Kapalı</b><span>Sadece sözlüğü kullanır. Deneme için.</span></button>
-          <button class="seg" data-tr="openai"><b>Yapay zekâ</b><span>En iyi kalite. API anahtarı gerekir.</span></button>
+          <button class="seg" data-tr="deepl"><b>DeepL</b><span>Hızlı ve kaliteli. DeepL API anahtarı gerekir.</span></button>
+          <button class="seg" data-tr="openai"><b>Yapay zekâ</b><span>OpenAI uyumlu servisler. API anahtarı gerekir.</span></button>
           <button class="seg" data-tr="luna"><b>LunaTranslator</b><span>Bilgisayardaki Luna'yı kullanır.</span></button>
         </div>
 
         <div class="fields" id="f-none">
           <div class="hint">Çeviri kapalıyken sadece aşağıdaki sözlükteki kelimeler değişir. Metin okumanın çalıştığını görmek için idealdir.</div>
+        </div>
+
+        <div class="fields" id="f-deepl">
+          <label class="f">DeepL API anahtarı <small>deepl.com → Hesap → API Anahtarları. Ücretsiz anahtarlar “:fx” ile biter, ikisi de çalışır.</small>
+            <div class="with-btn">
+              <input type="password" id="dl-key" placeholder="xxxxxxxx-xxxx-...:fx" autocomplete="off">
+              <button class="btn ghost show-btn" data-for="dl-key" type="button">Göster</button>
+            </div>
+          </label>
+          <label class="f">Hedef dil
+            <select id="dl-lang">
+              <option value="TR">Türkçe</option>
+              <option value="EN-US">İngilizce</option>
+              <option value="DE">Almanca</option>
+              <option value="FR">Fransızca</option>
+              <option value="ES">İspanyolca</option>
+              <option value="RU">Rusça</option>
+            </select>
+          </label>
         </div>
 
         <div class="fields" id="f-openai">
@@ -250,7 +270,7 @@
           <label class="f">API anahtarı
             <div class="with-btn">
               <input type="password" id="oa-key" placeholder="sk-..." autocomplete="off">
-              <button class="btn ghost" id="oa-show" type="button">Göster</button>
+              <button class="btn ghost show-btn" data-for="oa-key" type="button">Göster</button>
             </div>
           </label>
           <label class="f">Model adı <small>Servisinin model listesinden bir ad yaz.</small>
@@ -265,7 +285,7 @@
           </label>
         </div>
 
-        <div class="fields">
+        <div class="fields" id="f-lang">
           <label class="f">Hedef dil
             <input type="text" id="lang" placeholder="Türkçe">
           </label>
@@ -482,7 +502,8 @@ async function poll() {
 function selectTranslator(kind) {
   translator = kind;
   document.querySelectorAll(".seg").forEach((b) => b.classList.toggle("on", b.dataset.tr === kind));
-  ["none", "openai", "luna"].forEach((k) => ($("#f-" + k).style.display = k === kind ? "grid" : "none"));
+  ["none", "deepl", "openai", "luna"].forEach((k) => ($("#f-" + k).style.display = k === kind ? "grid" : "none"));
+  $("#f-lang").style.display = kind === "openai" ? "grid" : "none";
 }
 
 function fillForm() {
@@ -491,6 +512,8 @@ function fillForm() {
   $("#oa-key").value = cfg.openai.api_key;
   $("#oa-model").value = cfg.openai.model;
   $("#luna-url").value = cfg.luna.url;
+  $("#dl-key").value = cfg.deepl.api_key;
+  $("#dl-lang").value = cfg.deepl.target_lang || "TR";
   $("#lang").value = cfg.target_language;
   $("#score").value = cfg.min_score;
   $("#score-val").textContent = Number(cfg.min_score).toFixed(2);
@@ -509,11 +532,11 @@ async function saveConfig(update, okMsg) {
 
 document.querySelectorAll(".seg").forEach((b) => b.addEventListener("click", () => selectTranslator(b.dataset.tr)));
 
-$("#oa-show").addEventListener("click", () => {
-  const k = $("#oa-key");
+document.querySelectorAll(".show-btn").forEach((btn) => btn.addEventListener("click", () => {
+  const k = document.getElementById(btn.dataset.for);
   k.type = k.type === "password" ? "text" : "password";
-  $("#oa-show").textContent = k.type === "password" ? "Göster" : "Gizle";
-});
+  btn.textContent = k.type === "password" ? "Göster" : "Gizle";
+}));
 
 function translatorUpdate() {
   return {
@@ -521,6 +544,7 @@ function translatorUpdate() {
     target_language: $("#lang").value.trim() || "Türkçe",
     openai: { base_url: $("#oa-url").value.trim(), api_key: $("#oa-key").value.trim(), model: $("#oa-model").value.trim() },
     luna: { url: $("#luna-url").value.trim() },
+    deepl: { api_key: $("#dl-key").value.trim(), target_lang: $("#dl-lang").value },
   };
 }
 
