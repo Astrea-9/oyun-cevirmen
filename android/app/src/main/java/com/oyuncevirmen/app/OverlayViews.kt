@@ -8,6 +8,8 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.text.Layout
+import android.text.StaticLayout
 import android.text.TextPaint
 import android.view.View
 import android.view.animation.LinearInterpolator
@@ -62,6 +64,11 @@ class TranslationLayerView(context: Context) : View(context) {
             val w = item.w * sx
             val h = item.h * sy
 
+            if (item.lines > 1) {
+                drawParagraph(canvas, item, left, top, w, h, pad, radius, minSize)
+                continue
+            }
+
             // Önce yazıyı kutuya sığacak boyuta getir, sonra kullanıcının çarpanını uygula
             var size = h * 0.78f
             textPaint.textSize = size
@@ -89,6 +96,37 @@ class TranslationLayerView(context: Context) : View(context) {
             canvas.drawText(item.text, cx, baseline, textPaint)
         }
     }
+}
+
+/** Birleştirilmiş çok satırlı paragrafı kutuya sığacak şekilde sarıp çizer. */
+private fun TranslationLayerView.drawParagraph(
+    canvas: Canvas, item: ScanResult.Item,
+    left: Float, top: Float, w: Float, h: Float,
+    pad: Float, radius: Float, minSize: Float
+) {
+    val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        color = item.fg
+    }
+    val width = (w - 2 * pad).toInt().coerceAtLeast(10)
+    var size = (h / item.lines) * 0.78f
+    var layout: StaticLayout
+    while (true) {
+        paint.textSize = size
+        layout = StaticLayout.Builder.obtain(item.text, 0, item.text.length, paint, width)
+            .setAlignment(Layout.Alignment.ALIGN_CENTER)
+            .build()
+        if (layout.height <= h || size <= minSize) break
+        size *= 0.93f
+    }
+    val boxH = maxOf(h, layout.height.toFloat() + pad)
+    val boxTop = top - (boxH - h) / 2
+    val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = item.bg }
+    canvas.drawRoundRect(left - pad / 2, boxTop, left + w + pad / 2, boxTop + boxH, radius, radius, bg)
+    canvas.save()
+    canvas.translate(left + pad, boxTop + (boxH - layout.height) / 2)
+    layout.draw(canvas)
+    canvas.restore()
 }
 
 /** Yüzen yuvarlak düğme. Durumuna göre rengi ve simgesi değişir. */

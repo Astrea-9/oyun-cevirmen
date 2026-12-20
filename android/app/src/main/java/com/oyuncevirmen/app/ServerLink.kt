@@ -25,7 +25,8 @@ data class ScanResult(
     data class Item(
         val x: Int, val y: Int, val w: Int, val h: Int,
         val source: String, val text: String,
-        val bg: Int, val fg: Int
+        val bg: Int, val fg: Int,
+        val lines: Int = 1
     )
 
     companion object {
@@ -40,7 +41,8 @@ data class ScanResult(
                             x = o.getInt("x"), y = o.getInt("y"), w = o.getInt("w"), h = o.getInt("h"),
                             source = o.optString("source"), text = o.optString("text"),
                             bg = parseColor(o.optString("bg"), Color.BLACK),
-                            fg = parseColor(o.optString("fg"), Color.WHITE)
+                            fg = parseColor(o.optString("fg"), Color.WHITE),
+                            lines = o.optInt("lines", 1)
                         )
                     )
                 }

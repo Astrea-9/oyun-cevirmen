@@ -129,6 +129,19 @@
   details.adv summary::-webkit-details-marker { display: none; }
   details.adv summary::after { content: "▾"; color: var(--muted); }
   details.adv[open] summary::after { content: "▴"; }
+
+  /* ---------- çeviri düzenleyici ---------- */
+  .ed-row { border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px; display: grid; gap: 6px; }
+  .ed-row + .ed-row { margin-top: 8px; }
+  .ed-src { font-size: 12.5px; color: var(--muted); word-break: break-word; }
+  .ed-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .ed-btns .btn { padding: 6px 10px; font-size: 13px; }
+  .ed-list { max-height: 420px; overflow: auto; margin-top: 12px; }
+  .check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
+  .check input { margin-top: 4px; }
+  .check small { display: block; color: var(--muted); font-size: 12.5px; }
+  .mem { font-size: 12.5px; color: var(--muted); margin-top: 10px; }
+  .mem div { padding: 2px 0; border-bottom: 1px dashed var(--line); }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .range-val { color: var(--accent); font-weight: 700; }
   input[type=range] { width: 100%; accent-color: var(--accent); }
@@ -308,6 +321,17 @@
         </div>
       </section>
 
+
+      <section class="card">
+        <h2>Çeviri düzenleyici</h2>
+        <p class="sub">Kaydedilmiş çevirileri gör, yanlış olanı düzelt ya da sil. “Sözlüğe taşı” dersen o yazı her zaman senin çevirinle çıkar.</p>
+        <div class="with-btn">
+          <input type="text" id="ed-search" placeholder="Ara...">
+          <button class="btn ghost" id="ed-refresh">Yenile</button>
+        </div>
+        <div class="ed-list" id="ed-list"><div class="empty">Yüklemek için “Yenile”ye bas.</div></div>
+      </section>
+
       <section class="card">
         <details class="adv">
           <summary>Gelişmiş ayarlar</summary>
@@ -316,6 +340,14 @@
               <small>Yükseltirsen yanlış okunan yazılar azalır ama bazı yazılar atlanabilir.</small>
               <input type="range" id="score" min="0.3" max="0.95" step="0.05">
             </label>
+            <label class="check"><input type="checkbox" id="merge">
+              <span>Satırları birleştir<small>Alt alta duran satırlar tek cümle olarak çevrilir. Menü listeleri etkilenmez.</small></span>
+            </label>
+            <label class="f">Diyalog hafızası: <span class="range-val" id="mem-val"></span>
+              <small>Önceki kaç diyalog cümlesi çeviriye bağlam olarak gitsin (0 = kapalı). DeepL'de bağlam kotadan düşmez.</small>
+              <input type="range" id="mem" min="0" max="12" step="1">
+            </label>
+            <div class="mem" id="mem-list"></div>
             <div class="two">
               <label class="f">En az harf sayısı
                 <input type="number" id="minchars" min="1" max="10">
@@ -334,6 +366,7 @@
           <div class="actions">
             <button class="btn primary" id="save-adv">Kaydet</button>
             <button class="btn ghost" id="cache-clear">Önbelleği temizle</button>
+            <button class="btn ghost" id="mem-clear">Hafızayı temizle</button>
             <span class="note" id="cache-info"></span>
           </div>
         </details>
@@ -454,6 +487,9 @@ function renderState(s) {
   $("#scan-phone").disabled = !phoneOk || !s.ocr.ready;
   $("#scan-file").disabled = !s.ocr.ready;
   $("#cache-info").textContent = s.cache_count + " çeviri kayıtlı";
+  $("#mem-list").innerHTML = s.memory.length
+    ? "<b>Hafızadaki cümleler:</b>" + s.memory.map((m) => "<div>" + esc(m) + "</div>").join("")
+    : "";
 
   renderHistory(s.history);
   renderLog(s.log);
@@ -519,6 +555,9 @@ function fillForm() {
   $("#score").value = cfg.min_score;
   $("#score-val").textContent = Number(cfg.min_score).toFixed(2);
   $("#minchars").value = cfg.min_chars;
+  $("#merge").checked = cfg.merge_lines !== false;
+  $("#mem").value = cfg.dialogue_memory ?? 6;
+  $("#mem-val").textContent = $("#mem").value;
   $("#port").value = cfg.port;
   $("#adb").value = cfg.adb_path;
   $("#font").value = cfg.font_path;
@@ -602,6 +641,8 @@ $("#score").addEventListener("input", () => ($("#score-val").textContent = Numbe
 $("#save-adv").addEventListener("click", () => saveConfig({
   min_score: Number($("#score").value),
   min_chars: Number($("#minchars").value) || 2,
+  merge_lines: $("#merge").checked,
+  dialogue_memory: Number($("#mem").value),
   port: Number($("#port").value) || 8765,
   adb_path: $("#adb").value.trim() || "adb",
   font_path: $("#font").value.trim(),
@@ -612,6 +653,53 @@ $("#cache-clear").addEventListener("click", async () => {
   await api("/api/cache/clear", {});
   toast("Önbellek temizlendi");
 });
+
+/* çeviri düzenleyici */
+let edItems = [];
+async function loadEditor() {
+  const r = await (await fetch("/api/cache")).json();
+  edItems = r.items;
+  renderEditor();
+}
+function renderEditor() {
+  const q = $("#ed-search").value.trim().toLowerCase();
+  const rows = edItems.filter(([a, b]) => !q || a.toLowerCase().includes(q) || b.toLowerCase().includes(q)).slice(-200).reverse();
+  const box = $("#ed-list");
+  if (!rows.length) { box.innerHTML = '<div class="empty">' + (edItems.length ? "Eşleşen çeviri yok." : "Henüz kayıtlı çeviri yok.") + "</div>"; return; }
+  box.innerHTML = rows.map(([a, b], i) => `
+    <div class="ed-row" data-i="${i}">
+      <div class="ed-src">${esc(a)}</div>
+      <input type="text" class="ed-dst" value="${esc(b)}">
+      <div class="ed-btns">
+        <button class="btn primary ed-save">Kaydet</button>
+        <button class="btn ghost ed-gloss">Sözlüğe taşı</button>
+        <button class="btn danger ed-del">Sil</button>
+      </div>
+    </div>`).join("");
+  box.querySelectorAll(".ed-row").forEach((row) => {
+    const src = rows[Number(row.dataset.i)][0];
+    const val = () => row.querySelector(".ed-dst").value;
+    row.querySelector(".ed-save").addEventListener("click", async () => {
+      const r = await api("/api/cache/set", { source: src, text: val() });
+      toast(r.ok ? "Çeviri kaydedildi" : r.message);
+      if (r.ok) loadEditor();
+    });
+    row.querySelector(".ed-gloss").addEventListener("click", async () => {
+      const r = await api("/api/cache/to-glossary", { source: src, text: val() });
+      if (r.ok) { cfg = await api("/api/config"); renderGlossary(Object.entries(cfg.glossary)); loadEditor(); }
+      toast(r.ok ? "Sözlüğe taşındı" : r.message);
+    });
+    row.querySelector(".ed-del").addEventListener("click", async () => {
+      await api("/api/cache/delete", { source: src });
+      toast("Silindi");
+      loadEditor();
+    });
+  });
+}
+$("#ed-refresh").addEventListener("click", loadEditor);
+$("#ed-search").addEventListener("input", renderEditor);
+$("#mem").addEventListener("input", () => ($("#mem-val").textContent = $("#mem").value));
+$("#mem-clear").addEventListener("click", async () => { await api("/api/memory/clear", {}); toast("Hafıza temizlendi"); });
 
 /* ---------------- deneme ---------------- */
 

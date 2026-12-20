@@ -32,6 +32,8 @@ DEFAULT_CONFIG = {
     "port": 8765,
     "min_score": 0.6,
     "min_chars": 2,
+    "merge_lines": True,
+    "dialogue_memory": 6,
     "target_language": "Türkçe",
     "translator": "none",
     "openai": {
@@ -217,6 +219,73 @@ def pick_colors(img, x, y, w, h):
     return f"#{r:02X}{g:02X}{b:02X}", ("#000000" if luminance > 140 else "#FFFFFF")
 
 
+
+# ---------------------------------------------------------------- satır birleştirme
+
+TERMINAL = tuple(".!?…:;。！？")
+
+
+def _same_paragraph(a, b):
+    """a satırının hemen altındaki b satırı aynı cümle/paragrafın devamı mı?
+    Menü listeleri (aralarında boşluk olan kısa yazılar) birleşmesin diye temkinli davranır."""
+    ax, ay, aw, ah, at = a
+    bx, by, bw, bh, bt = b
+    if not (0.7 <= bh / max(ah, 1) <= 1.4):
+        return False
+    gap = by - (ay + ah)
+    if gap < -0.3 * ah or gap > 0.6 * ah:
+        return False
+    left_aligned = abs(ax - bx) <= 0.8 * ah
+    centered = abs((ax + aw / 2) - (bx + bw / 2)) <= 0.8 * ah
+    if not (left_aligned or centered):
+        return False
+    # Önceki satır cümleyi bitirmişse ve yeni satır büyük harfle başlıyorsa yeni bir satırdır
+    # (envanter listesi gibi). Cümle ortasında kopmuşsa devamıdır.
+    if at.rstrip().endswith(TERMINAL) and bt[:1].isupper():
+        return False
+    # İki kısa yazı (ör. "Sword" / "Shield") büyük ihtimalle bir liste, cümle değil
+    if len(at.split()) <= 2 and len(bt.split()) <= 2:
+        return False
+    return True
+
+
+def merge_lines(found):
+    """OCR'ın satır satır bulduğu yazıları, alt alta duran ve aynı hizadaki satırlar
+    tek paragraf olacak şekilde birleştirir. found: [(x, y, w, h, text)]"""
+    lines = sorted(found, key=lambda f: (f[1], f[0]))
+    used = [False] * len(lines)
+    merged = []
+    for i, first in enumerate(lines):
+        if used[i]:
+            continue
+        used[i] = True
+        group = [first]
+        last = first
+        for j in range(i + 1, len(lines)):
+            if used[j]:
+                continue
+            if lines[j][1] > last[1] + last[3] + last[3]:   # çok aşağıda, bakmaya gerek yok
+                break
+            if _same_paragraph(last, lines[j]):
+                used[j] = True
+                group.append(lines[j])
+                last = lines[j]
+        if len(group) == 1:
+            merged.append(first + (1,))
+            continue
+        x0 = min(g[0] for g in group)
+        y0 = min(g[1] for g in group)
+        x1 = max(g[0] + g[2] for g in group)
+        y1 = max(g[1] + g[3] for g in group)
+        text = " ".join(g[4] for g in group)
+        merged.append((x0, y0, x1 - x0, y1 - y0, text, len(group)))
+    return merged
+
+
+def is_dialogue(text):
+    """Diyalog hafızasına girecek kadar uzun bir cümle mi? (menü yazıları girmez)"""
+    return len(text.split()) >= 3
+
 # ---------------------------------------------------------------- çeviri
 
 class Translator:
@@ -224,6 +293,7 @@ class Translator:
         self.cfg = cfg
         self.lock = threading.Lock()
         self.cache = {}
+        self.memory = []          # son diyalog cümleleri (kaynak dil); çeviriye bağlam olur
         if CACHE_PATH.exists():
             try:
                 self.cache = json.loads(CACHE_PATH.read_text(encoding="utf-8"))
@@ -235,6 +305,47 @@ class Translator:
             self.cache = {}
             CACHE_PATH.unlink(missing_ok=True)
 
+    def _save_cache(self):
+        CACHE_PATH.write_text(json.dumps(self.cache, ensure_ascii=False, indent=1), encoding="utf-8")
+
+    # --- önbellek düzenleyici
+    def cache_items(self):
+        with self.lock:
+            return [[k, v] for k, v in self.cache.items()]
+
+    def cache_set(self, source, text):
+        with self.lock:
+            self.cache[source] = text
+            self._save_cache()
+
+    def cache_delete(self, source):
+        with self.lock:
+            self.cache.pop(source, None)
+            self._save_cache()
+
+    # --- diyalog hafızası
+    def clear_memory(self):
+        with self.lock:
+            self.memory = []
+
+    def remember(self, texts):
+        limit = int(self.cfg.get("dialogue_memory", 0) or 0)
+        if limit <= 0:
+            self.memory = []
+            return
+        with self.lock:
+            for t in texts:
+                if is_dialogue(t) and t not in self.memory:
+                    self.memory.append(t)
+            self.memory = self.memory[-limit:]
+
+    def history_for(self, texts):
+        """Şu an çevrilecek yazılardan önceki diyalog cümleleri."""
+        if int(self.cfg.get("dialogue_memory", 0) or 0) <= 0:
+            return []
+        with self.lock:
+            return [m for m in self.memory if m not in texts]
+
     def translate(self, texts):
         glossary = self.cfg.get("glossary", {})
         missing = []
@@ -243,25 +354,26 @@ class Translator:
                 missing.append(text)
 
         if missing and self.cfg["translator"] != "none":
-            new = self.backend(missing)
+            new = self.backend(missing, self.history_for(missing))
             with self.lock:
                 self.cache.update(new)
-                CACHE_PATH.write_text(json.dumps(self.cache, ensure_ascii=False, indent=1),
-                                      encoding="utf-8")
+                self._save_cache()
+        self.remember(texts)
 
         return [glossary.get(t) or self.cache.get(t) or t for t in texts]
 
-    def backend(self, texts):
+    def backend(self, texts, history=None):
         kind = self.cfg["translator"]
+        history = history or []
         if kind == "openai":
-            return self._openai(texts)
+            return self._openai(texts, history)
         if kind == "deepl":
-            return self._deepl(texts)
+            return self._deepl(texts, history)
         if kind == "luna":
             return self._luna(texts)
         return {t: t for t in texts}
 
-    def _openai(self, texts):
+    def _openai(self, texts, history=()):
         c = self.cfg["openai"]
         if not c["api_key"] or not c["model"]:
             raise RuntimeError("Yapay zekâ çevirisi için API anahtarı ve model adı girilmeli.")
@@ -273,6 +385,12 @@ class Translator:
             "Karakter ve yer isimlerini çevirme. Sadece aynı sırada ve aynı uzunlukta "
             "bir JSON string listesi döndür, başka hiçbir şey yazma."
         )
+        if history:
+            system += (
+                " Önceki diyalog cümleleri (sadece bağlam için, çevirme): "
+                + json.dumps(list(history), ensure_ascii=False)
+                + " Hitap ve ünlemleri (ör. Hey) konuşmanın gidişatına göre çevir, karakter adlarını tutarlı kullan."
+            )
         try:
             resp = requests.post(
                 c["base_url"].rstrip("/") + "/chat/completions",
@@ -295,7 +413,7 @@ class Translator:
             raise RuntimeError(f"Model {len(texts)} yerine {len(translated)} çeviri döndürdü.")
         return dict(zip(texts, translated))
 
-    def _deepl(self, texts):
+    def _deepl(self, texts, history=()):
         c = self.cfg["deepl"]
         key = c["api_key"].strip()
         if not key:
@@ -306,10 +424,12 @@ class Translator:
         # Ekrandaki tüm yazılar bağlam olarak gider: "Options" gibi kısa yazılar menü anlamıyla çevrilir.
         # DeepL bağlam metnini çevirmez ve ücretlendirmez.
         context = "Video game screen. Texts on screen: " + " | ".join(texts)
+        if history:
+            context = "Previous dialogue: " + " / ".join(history) + ". " + context
         out = {}
         for i in range(0, len(texts), 50):
             chunk = texts[i:i + 50]
-            body = {"text": chunk, "target_lang": target, "context": context[:2000]}
+            body = {"text": chunk, "target_lang": target, "context": context[-2000:]}
             for attempt in range(2):
                 try:
                     resp = requests.post(base.rstrip("/") + "/v2/translate",
@@ -333,7 +453,7 @@ class Translator:
             out.update({src: t.get("text", src) for src, t in zip(chunk, translations)})
         return out
 
-    def _luna(self, texts):
+    def _luna(self, texts, history=()):
         url = self.cfg["luna"]["url"]
         out = {}
         for text in texts:
@@ -366,6 +486,10 @@ def process(cfg, ocr, translator, img):
             x, y, w, h = box_to_rect(points, img_w, img_h)
             if w > 0 and h > 0:
                 found.append((x, y, w, h, text.strip()))
+    if cfg.get("merge_lines", True):
+        found = merge_lines(found)
+    else:
+        found = [f + (1,) for f in found]
     t_ocr = time.time()
 
     warning = None
@@ -379,9 +503,9 @@ def process(cfg, ocr, translator, img):
     t_translate = time.time()
 
     items = []
-    for (x, y, w, h, source), text in zip(found, translations):
+    for (x, y, w, h, source, nlines), text in zip(found, translations):
         bg, fg = pick_colors(img, x, y, w, h)
-        items.append({"x": x, "y": y, "w": w, "h": h,
+        items.append({"x": x, "y": y, "w": w, "h": h, "lines": nlines,
                       "source": source, "text": text, "bg": bg, "fg": fg})
 
     result = {
@@ -415,16 +539,44 @@ def render_preview(img, result, font_path):
             font_cache[size] = f or ImageFont.load_default()
         return font_cache[size]
 
+    def wrap(text, size, width):
+        words, lines, cur = text.split(), [], ""
+        for word in words:
+            trial = (cur + " " + word).strip()
+            if cur and draw.textlength(trial, font=font(size)) > width:
+                lines.append(cur)
+                cur = word
+            else:
+                cur = trial
+        return lines + ([cur] if cur else [])
+
     for it in result["items"]:
         x, y, w, h = it["x"], it["y"], it["w"], it["h"]
+        text = it["text"]
+        # Tek satırlık kutular tek satır kalır; birleştirilmiş paragraflar sarılır
         size = max(int(h * 0.8), 10)
-        while size > 10 and draw.textlength(it["text"], font=font(size)) > w:
-            size -= 1
-        tw = draw.textlength(it["text"], font=font(size))
-        bx0 = min(x, x + w / 2 - tw / 2 - 4)
-        bx1 = max(x + w, x + w / 2 + tw / 2 + 4)
-        draw.rounded_rectangle([bx0, y, bx1, y + h], radius=max(h // 6, 2), fill=it["bg"])
-        draw.text((x + w / 2, y + h / 2), it["text"], font=font(size), fill=it["fg"], anchor="mm")
+        lines = [text]
+        if it.get("lines", 1) > 1:
+            size = max(int(h / it["lines"] * 0.8), 10)
+            while True:
+                lines = wrap(text, size, w)
+                if size <= 10 or len(lines) * size * 1.2 <= h:
+                    break
+                size -= 1
+        else:
+            while size > 10 and draw.textlength(text, font=font(size)) > w:
+                size -= 1
+        widest = max(draw.textlength(l, font=font(size)) for l in lines)
+        bx0 = min(x, x + w / 2 - widest / 2 - 4)
+        bx1 = max(x + w, x + w / 2 + widest / 2 + 4)
+        draw.rounded_rectangle([bx0, y, bx1, y + h], radius=max(min(h, 60) // 6, 2), fill=it["bg"])
+        if len(lines) == 1:
+            draw.text((x + w / 2, y + h / 2), lines[0], font=font(size), fill=it["fg"], anchor="mm")
+        else:
+            block = len(lines) * size * 1.2
+            top = y + (h - block) / 2
+            for n, line in enumerate(lines):
+                draw.text((x + w / 2, top + (n + 0.5) * size * 1.2), line, font=font(size), fill=it["fg"], anchor="mm")
 
     # Panelde hızlı gösterilsin diye küçült
     canvas.thumbnail((1600, 1600))

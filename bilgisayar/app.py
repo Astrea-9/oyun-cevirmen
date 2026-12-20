@@ -332,6 +332,7 @@ async def api_state(request):
         "ocr": {"ready": state.ocr is not None, "error": state.ocr_error},
         "busy": state.scan_lock.locked(),
         "cache_count": len(state.translator.cache),
+        "memory": list(state.translator.memory),
         "history": list(state.history),
         "log": list(state.log),
         "port": state.cfg["port"],
@@ -397,6 +398,49 @@ async def api_cache_clear(request):
     return web.json_response({"ok": True})
 
 
+async def api_cache_list(request):
+    state = request.app["state"]
+    return web.json_response({"items": state.translator.cache_items()})
+
+
+async def api_cache_set(request):
+    state = request.app["state"]
+    data = await request.json()
+    source, text = str(data.get("source", "")), str(data.get("text", "")).strip()
+    if not source or not text:
+        return web.json_response({"ok": False, "message": "Yazı ve çevirisi boş olamaz."})
+    state.translator.cache_set(source, text)
+    return web.json_response({"ok": True})
+
+
+async def api_cache_delete(request):
+    state = request.app["state"]
+    data = await request.json()
+    state.translator.cache_delete(str(data.get("source", "")))
+    return web.json_response({"ok": True})
+
+
+async def api_cache_to_glossary(request):
+    """Düzeltilen çeviriyi sözlüğe taşır: artık her zaman bu şekilde çevrilir."""
+    state = request.app["state"]
+    data = await request.json()
+    source, text = str(data.get("source", "")), str(data.get("text", "")).strip()
+    if not source or not text:
+        return web.json_response({"ok": False, "message": "Yazı ve çevirisi boş olamaz."})
+    state.cfg["glossary"][source] = text
+    core.save_config(state.cfg)
+    state.translator.cache_delete(source)
+    state.add_log("ok", f"Sözlüğe eklendi: {source} → {text}")
+    return web.json_response({"ok": True})
+
+
+async def api_memory_clear(request):
+    state = request.app["state"]
+    state.translator.clear_memory()
+    state.add_log("ok", "Diyalog hafızası temizlendi.")
+    return web.json_response({"ok": True})
+
+
 # ---------------------------------------------------------------- başlatma
 
 async def on_startup(app):
@@ -431,6 +475,11 @@ def build_app(state):
     app.router.add_post("/api/translate-test", api_translate_test)
     app.router.add_post("/api/scan", api_scan)
     app.router.add_post("/api/cache/clear", api_cache_clear)
+    app.router.add_get("/api/cache", api_cache_list)
+    app.router.add_post("/api/cache/set", api_cache_set)
+    app.router.add_post("/api/cache/delete", api_cache_delete)
+    app.router.add_post("/api/cache/to-glossary", api_cache_to_glossary)
+    app.router.add_post("/api/memory/clear", api_memory_clear)
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)
     return app

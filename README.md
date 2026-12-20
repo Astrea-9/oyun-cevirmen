@@ -54,6 +54,9 @@ OGT oyunun dosyalarına ya da belleğine dokunmaz, sadece ekran görüntüsü ku
 - **Önbellek:** Bir kez çevrilen yazı bir daha çeviri servisine gönderilmez. Hem hız kazanılır hem de kota korunur.
 - Telefon olmadan deneme: Bir ekran görüntüsü yükleyip sonucun önizlemesini görebilirsin.
 - Sadece sayıdan oluşan yazıları ("1200/4500" gibi) atlar.
+- **Satır birleştirme:** Alt alta duran ve aynı hizadaki satırlar tek cümle olarak çevrilir. Menü ve envanter listeleri birleşmez. Ayarlardan kapatılabilir.
+- **Diyalog hafızası:** Son diyalog cümleleri çeviriye bağlam olarak gider (varsayılan 6, ayarlanabilir). "Hey" gibi yazılar konuşmanın gidişatına göre çevrilir. DeepL'de bağlam kotadan düşmez.
+- **Çeviri düzenleyici:** Kayıtlı çevirileri ara, düzelt, sil ya da sözlüğe taşı.
 
 ## Çeviri motorları
 
